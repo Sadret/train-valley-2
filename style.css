@@ -1,0 +1,43 @@
+#wrapper {
+	display: flex;
+}
+
+textarea {
+	resize: none;
+}
+
+#ta-input {
+	height: 786px;
+	width: 400px;
+}
+
+#canvas {
+	width: 768px;
+}
+
+svg {
+	text-anchor: middle;
+	dominant-baseline: central;
+	font-weight: bold;
+	font-family: sans-serif;
+}
+
+circle, rect {
+	fill: #CBCBCB;
+	stroke: #000;
+	stroke-opacity: 0.5;
+	stroke-width: 2;
+}
+
+.amount {
+	fill: #FFD157;
+}
+
+.electricity {
+	fill: #888888;
+}
+
+line {
+	stroke: #000;
+	stroke-width: 2;
+}
