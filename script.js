@@ -27686,25 +27686,32 @@
             var requires = obj.find(".ressources>*").map(function (_, req) { return $(req).data("ressource"); }).get();
             return __assign(__assign({}, ressource), { requires: requires, needsPeople: people, needsPower: power });
         }).get();
-        ressources.forEach(function (r) { return g.setNode(r.id); });
-        ressources.forEach(function (r) { return r.requires.forEach(function (r2) { return g.setEdge(r2.id, r.id); }); });
-        console.log(g.nodes(), g.edges());
+        ressources.forEach(function (r) { return g.setNode(r.id, {
+            amount: 0,
+            needsPeople: r.needsPeople,
+            needsPower: r.needsPower,
+        }); });
+        ressources.forEach(function (r) { return r.requires.forEach(function (r2) { return g.setEdge(r.id, r2.id); }); });
         try {
-            var order = assignLevels(g);
-            order.forEach(function (node) { return g.node(node).amount +=
-                g.successors(node)
-                    .map(function (suc) { return g.node(suc).amount; })
-                    .reduce(function (acc, curr) { return acc + curr; }, 0); });
+            // throws exception if graph contains a cycle
+            var order = graphlib$1.alg.topsort(g);
+            // assign level to each node
+            order.forEach(function (node) {
+                var pre = g.predecessors(node);
+                g.node(node).level = (pre && pre.length) ? Math.max.apply(Math, pre.map(function (node) { return g.node(node).level; })) + 1 : 0;
+            });
+            // order.forEach(node => g.node(node).amount +=
+            //     g.successors(node)
+            //         .map(suc => g.node(suc).amount)
+            //         .reduce((acc, curr) => acc + curr, 0)
+            // );
             layout(g);
         }
         catch (err) {
-            g.nodes().forEach(function (node) {
-                var label = g.node(node);
-                label.height = 40;
-                label.width = 40;
-            });
+            console.log(err, "falling back to dagre");
+            g.nodes().forEach(function (node) { return g.node(node).height = g.node(node).width = 40; });
             dagre.layout(g);
-            return;
+            g.isMultigraph();
         }
         updateSVG(g);
     }
@@ -27712,10 +27719,40 @@
         var g = new graphlib$1.Graph();
         g.setGraph({});
         g.setDefaultNodeLabel(function () { return ({
+            needsPeople: true,
+            needsPower: false,
             amount: 0,
         }); });
         g.setDefaultEdgeLabel(function () { return ({}); });
         return g;
+    }
+    function line(x1, y1, x2, y2, clazz) {
+        if (clazz === void 0) { clazz = ""; }
+        var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("class", clazz);
+        line.setAttribute("x1", "".concat(x1));
+        line.setAttribute("y1", "".concat(y1));
+        line.setAttribute("x2", "".concat(x2));
+        line.setAttribute("y2", "".concat(y2));
+        return line;
+    }
+    function circle(cx, cy, r, clazz) {
+        if (clazz === void 0) { clazz = ""; }
+        var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("class", clazz);
+        circle.setAttribute("cx", "".concat(cx));
+        circle.setAttribute("cy", "".concat(cy));
+        circle.setAttribute("r", "".concat(r));
+        return circle;
+    }
+    function image(x, y, size, src) {
+        var image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+        image.setAttributeNS(null, "x", "".concat(x));
+        image.setAttributeNS(null, "y", "".concat(y));
+        image.setAttributeNS(null, "width", "".concat(size));
+        image.setAttributeNS(null, "height", "".concat(size));
+        image.setAttributeNS("http://www.w3.org/1999/xlink", "href", "images/".concat(src, ".png"));
+        return image;
     }
     function updateSVG(g) {
         var svg = document.getElementById("canvas");
@@ -27726,67 +27763,50 @@
             var last = points.pop();
             while (points.length > 0) {
                 var next = points.pop();
-                var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-                line.setAttribute("x1", last.x);
-                line.setAttribute("y1", last.y);
-                line.setAttribute("x2", next.x);
-                line.setAttribute("y2", next.y);
-                svg.appendChild(line);
+                svg.appendChild(line(last.x, last.y, next.x, next.y));
                 last = next;
             }
         });
         g.nodes().forEach(function (node) {
             var v = g.node(node);
+            svg.appendChild(circle(v.x, v.y, radius));
+            svg.appendChild(image(v.x - 20, v.y - 20, 40, node));
             {
-                var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-                circle.setAttribute("cx", v.x);
-                circle.setAttribute("cy", v.y);
-                circle.setAttribute("r", radius);
-                svg.appendChild(circle);
-                var image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-                image.setAttributeNS(null, "x", v.x - 20);
-                image.setAttributeNS(null, "y", v.y - 20);
-                image.setAttributeNS(null, "width", 40);
-                image.setAttributeNS(null, "height", 40);
-                image.setAttributeNS("http://www.w3.org/1999/xlink", "href", "images/".concat(node, ".png"));
-                svg.appendChild(image);
-            }
-            {
+                // amount
                 var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
                 rect.setAttribute("class", "amount");
-                rect.setAttribute("x", v.x + 20);
-                rect.setAttribute("y", v.y - 20 - 10);
-                rect.setAttribute("width", 20);
-                rect.setAttribute("height", 20);
-                rect.setAttribute("rx", 10);
+                rect.setAttribute("x", "".concat(v.x + 20));
+                rect.setAttribute("y", "".concat(v.y - 20 - 10));
+                rect.setAttribute("width", "".concat(20));
+                rect.setAttribute("height", "".concat(20));
+                rect.setAttribute("rx", "".concat(10));
                 svg.appendChild(rect);
                 var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-                text.setAttribute("x", v.x + 20);
-                text.setAttribute("y", v.y - 20);
-                text.textContent = v.amount;
+                text.setAttribute("x", "".concat(v.x + 20));
+                text.setAttribute("y", "".concat(v.y - 20));
+                text.textContent = "".concat(v.amount);
                 svg.appendChild(text);
                 var width = text.getComputedTextLength() + 10;
-                rect.setAttribute("x", v.x + 20 - width / 2);
-                rect.setAttribute("width", width);
+                rect.setAttribute("x", "".concat(v.x + 20 - width / 2));
+                rect.setAttribute("width", "".concat(width));
             }
-            if (v.electricity) {
-                var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-                circle.setAttribute("class", "electricity");
-                circle.setAttribute("cx", v.x - 20);
-                circle.setAttribute("cy", v.y - 20);
-                circle.setAttribute("r", 10);
-                svg.appendChild(circle);
-                var image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-                image.setAttributeNS(null, "x", v.x - 30);
-                image.setAttributeNS(null, "y", v.y - 30);
-                image.setAttributeNS(null, "width", 20);
-                image.setAttributeNS(null, "height", 20);
-                image.setAttributeNS("http://www.w3.org/1999/xlink", "href", "images/electricity.png");
-                svg.appendChild(image);
+            if (!v.needsPeople) {
+                svg.appendChild(circle(v.x - 20, v.y + 20, 10, "people"));
+                svg.appendChild(image(v.x - 30, v.y + 10, 20, "people"));
+                svg.appendChild(line(v.x - 25, v.y + 25, v.x - 15, v.y + 15, "people"));
+                svg.appendChild(line(v.x - 25, v.y + 15, v.x - 15, v.y + 25, "people"));
+            }
+            if (v.needsPower) {
+                svg.appendChild(circle(v.x - 20, v.y - 20, 10, "power"));
+                svg.appendChild(image(v.x - 30, v.y - 30, 20, "electricity"));
             }
         });
     }
     function layout(g) {
+        if (g.nodes().length === 0)
+            //empty graph
+            return;
+        // create subdivision of g such that no edge spans two levels
         var g2 = createGraph();
         var helperCnt = 0;
         g.nodes().forEach(function (node) { return g2.setNode(node, g.node(node)); });
@@ -27806,7 +27826,21 @@
             }
             g2.setEdge(last, edge.w);
         });
-        layoutSegmented(g2);
+        // layout is string[level][idx]
+        var maxLevel = Math.max.apply(Math, g2.nodes().map(function (node) { return g2.node(node).level; }));
+        var layout = new Array(maxLevel + 1).fill(undefined).map(function (_) { return []; });
+        g2.nodes().forEach(function (node) { return layout[g2.node(node).level].push(node); });
+        // call LP solver
+        layout = layoutLP(g2, layout);
+        // calculate node positions, centered in each layer
+        var width = Math.max.apply(Math, layout.map(function (layer) { return layer.length; }));
+        layout.forEach(function (layer, level) {
+            return layer.forEach(function (node, idx) {
+                g2.node(node).x = 25 + 100 * (width / 2 - layer.length / 2 + idx);
+                g2.node(node).y = -50 + (layout.length - level) * 100;
+            });
+        });
+        // calculate edge shapes between nodes
         g.edges().forEach(function (edge) {
             var v = g.node(edge.v);
             var w = g.node(edge.w);
@@ -27818,73 +27852,15 @@
                 last = next;
             }
             points.push(w);
-            var label = g.edge(edge);
-            label.points = points;
+            g.edge(edge).points = points;
         });
-    }
-    function layoutSegmented(g) {
-        if (g.nodes().length === 0)
-            return;
-        var maxLevel = Math.max.apply(Math, g.nodes().map(function (node) { return g.node(node).level; }));
-        var layout = new Array(maxLevel + 1).fill(undefined).map(function (_) { return []; });
-        g.nodes().forEach(function (node) { return layout[g.node(node).level].push(node); });
-        layout = layoutLP(g, layout);
-        layout.forEach(function (nodes, level) { return nodes.forEach(function (node, idx) {
-            var label = g.node(node);
-            label.x = 50 + idx * 100;
-            label.y = 50 + label.level * 100;
-        }); });
-        center(g, layout);
-        return layout;
-    }
-    function center(g, layout) {
-        var width = Math.max.apply(Math, layout.map(function (layer) { return layer.length; }));
-        layout.forEach(function (layer) {
-            return layer.forEach(function (node, idx) {
-                return g.node(node).x = 25 + 100 * (width / 2 - layer.length / 2 + idx);
-            });
-        });
-    }
-    function assignLevels(g) {
-        g.nodes().forEach(function (node) { return g.node(node).inDegree = 0; });
-        g.edges().forEach(function (edge) { return g.node(edge.w).inDegree++; });
-        var stack = g.nodes().filter(function (node) { return g.node(node).inDegree === 0; });
-        var order = [];
-        var _loop_2 = function () {
-            var node = stack.pop();
-            order.push(node);
-            g.edges()
-                .filter(function (edge) { return edge.v === node; })
-                .forEach(function (edge) {
-                var target = g.node(edge.w);
-                target.inDegree--;
-                if (target.inDegree === 0)
-                    stack.push(edge.w);
-            });
-        };
-        while (stack.length > 0) {
-            _loop_2();
-        }
-        g.nodes().forEach(function (node) { return delete g.node(node).inDegree; });
-        if (order.length !== g.nodes().length)
-            throw new Error("Graph contains a cycle and cannot be topologically sorted");
-        order.forEach(function (node) {
-            var pre = g.predecessors(node);
-            g.node(node).level = pre.length === 0 ? 0 : Math.max.apply(Math, pre.map(function (node) { return g.node(node).level; })) + 1;
-        });
-        order.reverse().forEach(function (node) {
-            var suc = g.successors(node);
-            if (suc.length > 0)
-                g.node(node).level = Math.min.apply(Math, suc.map(function (node) { return g.node(node).level; })) - 1;
-        });
-        return order;
     }
     function layoutLP(g, layout) {
         var constraints = {};
         var variables = {};
         // X variables
         layout.forEach(function (nodes, level) {
-            return nodes.forEach(function (node, i) {
+            return nodes.forEach(function (_, i) {
                 variables["vx_".concat(level, "_").concat(i)] = {
                     weight: 0.001, // keep order if possible
                 };
@@ -27950,7 +27926,7 @@
                         }
                     }
         var ints = {};
-        Object.keys(variables).forEach(function (key) { return ints[key] = 1; });
+        Object.keys(variables).forEach(function (key) { return ints[key] = true; });
         var result = solver.Solve({
             optimize: "weight",
             opType: "min",

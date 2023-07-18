@@ -251,11 +251,15 @@ circle, rect {
 	fill: #FFD157;
 }
 
-.electricity {
+.power, .people {
 	fill: #888888;
 }
 
 line {
 	stroke: #000;
 	stroke-width: 2;
+}
+
+line.people {
+	stroke: red;
 }
