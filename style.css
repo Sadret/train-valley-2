@@ -1,7 +1,229 @@
-#wrapper {
+body {
+	font-family: sans-serif;
+}
+
+.flex {
 	display: flex;
 }
 
+#ressource-select {
+	background: #EEE;
+	padding: 0.25rem;
+	padding-left: 0.5rem;
+	padding-right: 0.5rem;
+	margin: 2rem;
+}
+
+.box {
+	border-radius: 1rem;
+	border: 2px solid #666;
+	background: #DDD;
+	display: flex;
+	align-items: center;
+}
+
+.separator {
+	border: 1px solid #666;
+	align-self: stretch;
+}
+
+.overlay {
+	position: absolute;
+	display: none;
+}
+
+.factory {
+	margin-bottom: 1rem;
+}
+
+.factory .ressource {
+	height: 75px;
+	width: 75px;
+}
+
+.factory .required .ressource {
+	height: 50px;
+	width: 50px;
+}
+
+.button {
+	margin: 0.5rem;
+	height: 2rem;
+	width: 2rem;
+	border-radius: 1rem;
+	border: 2px solid #888;
+	box-sizing: border-box;
+	background: #BBB;
+	cursor: pointer;
+}
+
+.button:hover {
+	opacity: 75%;
+}
+
+.ressource {
+	background-size: contain;
+}
+
+.group {
+	display: flex;
+}
+
+.group .ressource {
+	height: 50px;
+	width: 50px;
+	cursor: pointer;
+}
+
+.group .ressource:hover {
+	background-color: #BBB;
+}
+
+.group:not(:last-child), #temp>:not(:last-child) {
+	border-bottom: 1px solid black;
+}
+
+.plus, .toggle {
+	position: relative;
+}
+
+.plus::before,
+.plus::after,
+.toggle::before,
+.toggle::after {
+	content: "";
+	position: absolute;
+}
+
+.plus::before,
+.plus::after {
+	background-color: #444;
+	top: 40%;
+	bottom: 40%;
+	left: 20%;
+	right: 20%;
+}
+
+.plus::after {
+	transform: rotate(90deg);
+}
+
+.off {
+	filter: grayscale();
+}
+
+.toggle {
+	cursor: pointer;
+}
+
+.toggle::before,
+.toggle::after {
+	background-color: red;
+	opacity: 0%;
+	top: 45%;
+	bottom: 45%;
+	left: 10%;
+	right: 10%;
+}
+
+.toggle:hover::before,
+.toggle:hover::after {
+	opacity: 50%;
+}
+
+.toggle.off::before,
+.toggle.off::after {
+	opacity: 100%;
+}
+
+.toggle::before {
+	transform: rotate(-45deg);
+}
+
+.toggle::after {
+	transform: rotate(+45deg);
+}
+
+.arrLeft {
+	position: relative;
+	height: 1.5rem;
+	width: 1.5rem;
+	margin-left: 0.5rem;
+	margin-right: 0.5rem;
+}
+
+.arrLeft::before,
+.arrLeft::after {
+	content: "";
+	position: absolute;
+	background-color: #444;
+	top: 35%;
+	bottom: 35%;
+	left: 0;
+	right: 0;
+	transform-origin: 15% 50%;
+}
+
+.arrLeft::before {
+	transform: rotate(45deg);
+}
+
+.arrLeft::after {
+	transform: rotate(-45deg);
+}
+
+.foo {
+	position: relative;
+}
+
+.foo::before,
+.foo::after {
+	content: "";
+	position: absolute;
+}
+
+.foo::before {
+	top: 5px;
+	bottom: 5px;
+	left: 5px;
+	right: 5px;
+	border: 4px solid red;
+	border-radius: 20px;
+}
+
+.foo::after {
+	top: 23px;
+	bottom: 23px;
+	left: 5px;
+	right: 5px;
+	background: red;
+	transform: rotate(-45deg);
+}
+
+/* Old 2 */
+.group-header {
+	font-size: larger;
+	font-weight: bold;
+}
+
+#wrapper {
+	display: flex;
+	justify-content: space-between;
+}
+
+#wrapper>* {
+	flex: 0 0 auto;
+}
+
+#temp {
+	text-align: center;
+}
+
+#temp img {
+	height: 50px;
+}
+
+/* OLD */
 textarea {
 	resize: none;
 }
