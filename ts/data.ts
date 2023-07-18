@@ -7,7 +7,7 @@
 
 // MINING
 const IRON_ORE: Ressource = {
-    id: "iron ore",
+    id: "iron_ore",
     name: "Iron ore",
     requires: [],
 };
@@ -17,23 +17,23 @@ const COAL: Ressource = {
     requires: [],
 };
 const STEEL_SLABS: Ressource = {
-    id: "steel slabs",
+    id: "steel_slabs",
     name: "Steel slabs",
     requires: [COAL, IRON_ORE],
 };
 const STEEL_PLATES: Ressource = {
-    id: "steel plates",
+    id: "steel_plates",
     name: "Steel plates",
     requires: [STEEL_SLABS],
-    electricity: true,
+    needsPower: true,
 };
 const COPPER_ORE: Ressource = {
-    id: "copper ore",
+    id: "copper_ore",
     name: "Copper ore",
     requires: [],
 };
 const COPPER_INGOTS: Ressource = {
-    id: "copper ingots",
+    id: "copper_ingots",
     name: "Copper ingots",
     requires: [COAL, COPPER_ORE],
 };
@@ -48,10 +48,10 @@ const CATTLE: Ressource = {
     requires: [GRAIN],
 };
 const CANNED_GOODS: Ressource = {
-    id: "canned goods",
+    id: "canned_goods",
     name: "Canned goods",
     requires: [GRAIN, CATTLE, STEEL_PLATES],
-    electricity: true,
+    needsPower: true,
 };
 
 // CONSTRUCTION
@@ -89,13 +89,13 @@ const TOOLS: Ressource = {
     id: "tools",
     name: "tools",
     requires: [BOARDS, STEEL_SLABS],
-    electricity: true,
+    needsPower: true,
 };
 const BUILDING_MATERIALS: Ressource = {
-    id: "building materials",
+    id: "building_materials",
     name: "Building materials",
     requires: [STEEL_PLATES, GLASS],
-    electricity: true,
+    needsPower: true,
 };
 const FURNITURE: Ressource = {
     id: "furniture",
@@ -105,7 +105,7 @@ const FURNITURE: Ressource = {
 
 // ENGINEERING
 const NATURAL_RUBBER: Ressource = {
-    id: "natural rubber",
+    id: "natural_rubber",
     name: "Natural rubber",
     requires: [],
 };
@@ -118,10 +118,10 @@ const BOOKS: Ressource = {
     id: "books",
     name: "Books",
     requires: [PAPER, GLUE],
-    electricity: true,
+    needsPower: true,
 };
 const PROCESSED_RUBBER: Ressource = {
-    id: "processed rubber",
+    id: "processed_rubber",
     name: "Processed Rubber",
     requires: [NATURAL_RUBBER],
 };
@@ -134,17 +134,17 @@ const ENGINEERS: Ressource = {
     id: "engineers",
     name: "Engineers",
     requires: [BOOKS, APPLIANCES],
-    electricity: true,
+    needsPower: true,
 };
 
 // FINANCE
 const GOLD_ORE: Ressource = {
-    id: "gold ore",
+    id: "gold_ore",
     name: "Gold ore",
     requires: [],
 };
 const GOLD_INGOTS: Ressource = {
-    id: "gold ingots",
+    id: "gold_ingots",
     name: "Gold ingots",
     requires: [COAL, GOLD_ORE],
 };
@@ -157,13 +157,13 @@ const BONDS: Ressource = {
     id: "bonds",
     name: "Bonds",
     requires: [PAPER, GOLD_INGOTS],
-    electricity: true,
+    needsPower: true,
 };
 const MONEY: Ressource = {
     id: "money",
     name: "Money",
     requires: [BONDS],
-    electricity: true,
+    needsPower: true,
 };
 
 // ELECTRONICS
@@ -176,43 +176,43 @@ const FUEL: Ressource = {
     id: "fuel",
     name: "Fuel",
     requires: [OIL],
-    electricity: true,
+    needsPower: true,
 };
 const POLYMERS: Ressource = {
     id: "polymers",
     name: "Polymers",
     requires: [OIL],
-    electricity: true,
+    needsPower: true,
 };
 const GOODS: Ressource = {
     id: "goods",
     name: "Goods",
     requires: [POLYMERS, BOARDS],
-    electricity: true,
+    needsPower: true,
 };
 const WIRE: Ressource = {
     id: "wire",
     name: "Wire",
     requires: [COPPER_INGOTS, POLYMERS],
-    electricity: true,
+    needsPower: true,
 };
 const MACHINE_TOOLS: Ressource = {
-    id: "machine tools",
+    id: "machine_tools",
     name: "Machine tools",
     requires: [STEEL_PLATES, WIRE],
-    electricity: true,
+    needsPower: true,
 };
 const MICROCHIPS: Ressource = {
     id: "microchips",
     name: "Microchips",
     requires: [ENGINEERS, POLYMERS, WIRE, SAND],
-    electricity: true,
+    needsPower: true,
 };
 const COMPUTERS: Ressource = {
     id: "computers",
     name: "Computers",
     requires: [ENGINEERS, MICROCHIPS, POLYMERS, GLASS],
-    electricity: true,
+    needsPower: true,
 };
 
 // VEHICELS
@@ -220,7 +220,7 @@ const CAR: Ressource = {
     id: "car",
     name: "Car",
     requires: [STEEL_PLATES, PROCESSED_RUBBER, FUEL, ENGINEERS],
-    electricity: true,
+    needsPower: true,
 };
 const BUSES: Ressource = {
     id: "buses",
@@ -231,7 +231,7 @@ const VANS: Ressource = {
     id: "vans",
     name: "Vans",
     requires: [STEEL_PLATES, PROCESSED_RUBBER, FUEL],
-    electricity: true,
+    needsPower: true,
 };
 const TRUCK: Ressource = {
     id: "truck",
@@ -242,55 +242,55 @@ const BUGGY: Ressource = {
     id: "buggy",
     name: "Buggy",
     requires: [STEEL_SLABS, APPLIANCES, FUEL, ENGINEERS],
-    electricity: true,
+    needsPower: true,
 };
 const TANK: Ressource = {
     id: "tank",
     name: "Tank",
     requires: [STEEL_SLABS, APPLIANCES, FUEL, ENGINEERS],
-    electricity: true,
+    needsPower: true,
 };
 const AIRPLANES: Ressource = {
     id: "airplanes",
     name: "Airplanes",
     requires: [ENGINEERS, STEEL_PLATES, BOARDS, FUEL],
-    electricity: true,
+    needsPower: true,
 };
 const ROCKETS: Ressource = {
     id: "rockets",
     name: "Rockets",
     requires: [STEEL_PLATES, MICROCHIPS, FUEL, COMPUTERS, POLYMERS, ENGINEERS],
-    electricity: true,
+    needsPower: true,
 };
 
 // POTIONS
 const RED_POTION: Ressource = {
-    id: "red potion",
+    id: "red_potion",
     name: "Red potion",
     requires: [],
 };
 const YELLOW_POTION: Ressource = {
-    id: "yellow potion",
+    id: "yellow_potion",
     name: "Yellow potion",
     requires: [],
 };
 const GREEN_POTION: Ressource = {
-    id: "green potion",
+    id: "green_potion",
     name: "Green potion",
     requires: [],
 };
 const BLUE_POTION: Ressource = {
-    id: "blue potion",
+    id: "blue_potion",
     name: "Blue potion",
     requires: [],
 };
 const VIOLET_POTION: Ressource = {
-    id: "violet potion",
+    id: "violet_potion",
     name: "Violet potion",
     requires: [],
 };
 const BLACK_POTION: Ressource = {
-    id: "black potion",
+    id: "black_potion",
     name: "Black potion",
     requires: [],
 };
@@ -312,7 +312,7 @@ const PUMPKIN: Ressource = {
     requires: [],
 };
 const CYBER_CRYSTAL: Ressource = {
-    id: "cyber crystal",
+    id: "cyber_crystal",
     name: "Cyber crystal",
     requires: [],
 };
@@ -324,7 +324,7 @@ const ARTIFACT: Ressource = {
 
 // CHRISTMAS
 const TEDDY_BEARS: Ressource = {
-    id: "teddy bears",
+    id: "teddy_bears",
     name: "Teddy bears",
     requires: [],
 };
@@ -332,7 +332,7 @@ const PRESENT: Ressource = {
     id: "present",
     name: "Present",
     requires: [PAPER, TEDDY_BEARS],
-    electricity: true,
+    needsPower: true,
 };
 const CHOCOLATE: Ressource = {
     id: "chocolate",
@@ -345,7 +345,7 @@ const CANDY: Ressource = {
     requires: [PAPER, CHOCOLATE],
 };
 const CHRISTMAS_TREE: Ressource = {
-    id: "christmas tree",
+    id: "christmas_tree",
     name: "Christmas tree",
     requires: [],
 };
@@ -358,7 +358,7 @@ const TOYS: Ressource = {
     id: "toys",
     name: "Toys",
     requires: [GLASS, GLUE],
-    electricity: true,
+    needsPower: true,
 };
 const ELF: Ressource = {
     id: "elf",
@@ -371,7 +371,7 @@ const SNOWMAN: Ressource = {
     requires: [],
 };
 const SNOW_GLOBE: Ressource = {
-    id: "snow globe",
+    id: "snow_globe",
     name: "Snow globe",
     requires: [],
 };
@@ -445,7 +445,7 @@ const CHEESECAKE: Ressource = {
     requires: [],
 };
 const LIGHTNING_JUICE: Ressource = {
-    id: "lightning juice",
+    id: "lightning_juice",
     name: "Lightning juice",
     requires: [],
 };
@@ -465,17 +465,17 @@ const CAMERAS: Ressource = {
     requires: [],
 };
 const MEDICAL_KITS: Ressource = {
-    id: "medical kits",
+    id: "medical_kits",
     name: "Medical kits",
     requires: [],
 };
 const CHEMICAL_SUIT: Ressource = {
-    id: "chemical suit",
+    id: "chemical_suit",
     name: "Chemical suit",
     requires: [],
 };
 const ELECTRIC_MOTORS: Ressource = {
-    id: "electric motors",
+    id: "electric_motors",
     name: "Electric motors",
     requires: [],
 };

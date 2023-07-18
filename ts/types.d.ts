@@ -9,7 +9,8 @@ type Ressource = {
     id: string,
     name: string,
     requires: Ressource[],
-    electricity?: true,
+    needsPeople?: boolean,
+    needsPower?: boolean,
 };
 
 type RessourceGroup = {

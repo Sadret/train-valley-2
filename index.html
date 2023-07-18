@@ -4,28 +4,27 @@
 <head>
     <meta charset="utf-8">
     <title>Train Valley 2</title>
-
-    <script src="jquery-3.6.3.min.js"></script>
-    <script src="dagre.min.js"></script>
-    <script src="solver.js"></script>
     <script src="script.js"></script>
-
     <link href="style.css" rel="stylesheet">
 </head>
 
 <body>
     <h1>Train Valley 2 Ressource Flow Visualiser</h1>
 
-    <div id="left">
-        <div id="factories"></div>
-        <div id="factory-add" class="box">
-            <div class="button plus"></div>
+    <div class="flex">
+
+        <div id="left">
+            <div id="factories"></div>
+            <div id="factory-add" class="box">
+                <div class="button plus"></div>
+            </div>
         </div>
+
+        <svg id="canvas" />
+
+        <div id="ressource-select" class="overlay box"></div>
+
     </div>
-
-    <svg id="canvas" />
-
-    <div id="ressource-select" class="overlay box"></div>
 </body>
 
 </html>

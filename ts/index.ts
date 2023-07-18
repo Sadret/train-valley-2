@@ -5,6 +5,9 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
+import * as graph from "./graph";
+
+import $ from "jquery";
 import { groups } from "./data";
 
 $(() => {
@@ -13,7 +16,7 @@ $(() => {
             $("<div>", { class: "group" }).append(
                 group.elements.map(ressource =>
                     $("<div>", { class: "ressource" }).css(
-                        "background-image", `url("images/${ressource.name}.png")`
+                        "background-image", `url("images/${ressource.id}.png")`
                     ).data("ressource", ressource)
                 )
             )
@@ -26,25 +29,30 @@ $(() => {
 function addFactory(ressource: Ressource) {
     const factory = $("<div>", {
         class: "factory box",
-    }).appendTo($("#factories"));
+    }).appendTo($("#factories")).data("ressource", ressource);
 
     factory.append(
         $("<div>", { class: "ressource toggle" }).css(
-            "background-image", `url("images/${ressource.name}.png")`
-        ).on("click", () => factory.remove()),
+            "background-image", `url("images/${ressource.id}.png")`
+        ).on("click", () => {
+            factory.remove();
+            graph.update();
+        }),
         $("<div>").append($("<div>", { class: "arrLeft" })),
-        $("<div>", { class: "required box" }).append(
-            $("<div>", { class: "ressource toggle" }).css(
+        $("<div>", { class: "requires box" }).append(
+            $("<div>", { class: "people ressource toggle" }).css(
                 "background-image", `url("images/people.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
+                graph.update();
             }),
             $("<div>", {
-                class: `ressource toggle${ressource.electricity ? "" : " off"}`,
+                class: `electricity ressource toggle${ressource.needsPower ? "" : " off"}`,
             }).css(
                 "background-image", `url("images/electricity.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
+                graph.update();
             }),
             $("<div>", { class: "separator" }),
             $("<div>", { class: "ressources flex" }),
@@ -55,18 +63,24 @@ function addFactory(ressource: Ressource) {
     );
 
     ressource.requires.forEach(res => addRequire(factory, res));
+
+    graph.update();
 }
 
 function addRequire(factory: JQuery<HTMLElement>, require: Ressource) {
-    factory.find(".required .ressources").append(
+    factory.find(".requires .ressources").append(
         $("<div>", { class: "ressource toggle" }).css(
-            "background-image", `url("images/${require.name}.png")`
+            "background-image", `url("images/${require.id}.png")`
         ).data(
             "ressource", require
         ).on(
-            "click", function() { $(this).remove(); }
+            "click", function() {
+                $(this).remove();
+                graph.update();
+            }
         )
     );
+    graph.update();
 }
 
 function selectRessource(event: JQuery.ClickEvent, callback: (ressource: Ressource) => void) {
@@ -88,25 +102,4 @@ function selectRessource(event: JQuery.ClickEvent, callback: (ressource: Ressour
     });
 
     div.show();
-}
-
-function showInfo(ressource: Ressource) {
-    $("#temp").children().empty();
-
-    ressource.requires.forEach(res =>
-        $("#temp-in").append($("<img>", {
-            src: `images/${res.name}.png`,
-        }).on("click", () => showInfo(res)))
-    );
-    $("#temp-res").append($("<img>", {
-        src: `images/${ressource.name}.png`,
-    }));
-    groups.forEach(group =>
-        group.elements.forEach(res => {
-            if (res.requires.includes(ressource))
-                $("#temp-out").append($("<img>", {
-                    src: `images/${res.name}.png`,
-                }).on("click", () => showInfo(res)))
-        })
-    );
 }

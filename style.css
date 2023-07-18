@@ -14,6 +14,15 @@ body {
 	margin: 2rem;
 }
 
+#left {
+	flex: auto 1 1;
+}
+
+#canvas {
+	flex: auto 0 0;
+	width: 512px;
+}
+
 .box {
 	border-radius: 1rem;
 	border: 2px solid #666;
@@ -41,7 +50,7 @@ body {
 	width: 75px;
 }
 
-.factory .required .ressource {
+.factory .requires .ressource {
 	height: 50px;
 	width: 50px;
 }
@@ -224,19 +233,6 @@ body {
 }
 
 /* OLD */
-textarea {
-	resize: none;
-}
-
-#ta-input {
-	height: 786px;
-	width: 400px;
-}
-
-#canvas {
-	width: 768px;
-}
-
 svg {
 	text-anchor: middle;
 	dominant-baseline: central;
