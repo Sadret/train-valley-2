@@ -38,7 +38,7 @@ function addFactory(ressource: Ressource) {
             factory.remove();
             graph.update();
         }),
-        $("<div>").append($("<div>", { class: "arrLeft" })),
+        $("<div>").append($("<div>", { class: "arrow left" })),
         $("<div>", { class: "requires box" }).append(
             $("<div>", { class: "people ressource toggle" }).css(
                 "background-image", `url("images/people.png")`
@@ -56,8 +56,29 @@ function addFactory(ressource: Ressource) {
             }),
             $("<div>", { class: "separator" }),
             $("<div>", { class: "ressources flex" }),
-            $("<div>", { class: "button plus" }).on("click", event =>
+            $("<div>", { class: "button round plus" }).on("click", event =>
                 selectRessource(event, res => addRequire(factory, res))
+            ),
+        ),
+        $("<div>", { class: "stretch" }),
+        $("<div>", { class: "separator" }),
+        $("<div>", { class: "number", contenteditable: true }).text("0").on(
+            "input", () => graph.update(),
+        ),
+        $("<div>", { class: "spinner", }).append(
+            $("<div>", { class: "button arrow up" }).on(
+                "click", function() {
+                    const el = $(this).parents(".factory").find(".number");
+                    el.text((Number(el.text()) || 0) + 1);
+                    graph.update();
+                }
+            ),
+            $("<div>", { class: "button arrow down" }).on(
+                "click", function() {
+                    const el = $(this).parents(".factory").find(".number");
+                    el.text((Number(el.text()) || 0) - 1);
+                    graph.update();
+                }
             ),
         ),
     );

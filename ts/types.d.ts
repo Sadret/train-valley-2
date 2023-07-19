@@ -11,6 +11,7 @@ type Ressource = {
     requires: Ressource[],
     needsPeople?: boolean,
     needsPower?: boolean,
+    amount?: number,
 };
 
 type RessourceGroup = {

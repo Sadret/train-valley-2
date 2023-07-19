@@ -27684,10 +27684,11 @@
             var people = !obj.find(".people").hasClass("off");
             var power = !obj.find(".electricity").hasClass("off");
             var requires = obj.find(".ressources>*").map(function (_, req) { return $(req).data("ressource"); }).get();
-            return __assign(__assign({}, ressource), { requires: requires, needsPeople: people, needsPower: power });
+            var amount = Number(obj.find(".number").text()) || 0;
+            return __assign(__assign({}, ressource), { requires: requires, needsPeople: people, needsPower: power, amount: amount });
         }).get();
         ressources.forEach(function (r) { return g.setNode(r.id, {
-            amount: 0,
+            amount: r.amount,
             needsPeople: r.needsPeople,
             needsPower: r.needsPower,
         }); });
@@ -27700,11 +27701,9 @@
                 var pre = g.predecessors(node);
                 g.node(node).level = (pre && pre.length) ? Math.max.apply(Math, pre.map(function (node) { return g.node(node).level; })) + 1 : 0;
             });
-            // order.forEach(node => g.node(node).amount +=
-            //     g.successors(node)
-            //         .map(suc => g.node(suc).amount)
-            //         .reduce((acc, curr) => acc + curr, 0)
-            // );
+            // calculate amount
+            order.forEach(function (node) { return g.node(node).amount +=
+                g.predecessors(node).map(function (pre) { return g.node(pre).amount; }).reduce(function (acc, curr) { return acc + curr; }, 0); });
             layout(g);
         }
         catch (err) {
@@ -28584,7 +28583,7 @@
         factory.append($("<div>", { class: "ressource toggle" }).css("background-image", "url(\"images/".concat(ressource.id, ".png\")")).on("click", function () {
             factory.remove();
             update();
-        }), $("<div>").append($("<div>", { class: "arrLeft" })), $("<div>", { class: "requires box" }).append($("<div>", { class: "people ressource toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
+        }), $("<div>").append($("<div>", { class: "arrow left" })), $("<div>", { class: "requires box" }).append($("<div>", { class: "people ressource toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
             $(this).toggleClass("off");
             update();
         }), $("<div>", {
@@ -28592,8 +28591,16 @@
         }).css("background-image", "url(\"images/electricity.png\")").on("click", function () {
             $(this).toggleClass("off");
             update();
-        }), $("<div>", { class: "separator" }), $("<div>", { class: "ressources flex" }), $("<div>", { class: "button plus" }).on("click", function (event) {
+        }), $("<div>", { class: "separator" }), $("<div>", { class: "ressources flex" }), $("<div>", { class: "button round plus" }).on("click", function (event) {
             return selectRessource(event, function (res) { return addRequire(factory, res); });
+        })), $("<div>", { class: "stretch" }), $("<div>", { class: "separator" }), $("<div>", { class: "number", contenteditable: true }).text("0").on("input", function () { return update(); }), $("<div>", { class: "spinner", }).append($("<div>", { class: "button arrow up" }).on("click", function () {
+            var el = $(this).parents(".factory").find(".number");
+            el.text((Number(el.text()) || 0) + 1);
+            update();
+        }), $("<div>", { class: "button arrow down" }).on("click", function () {
+            var el = $(this).parents(".factory").find(".number");
+            el.text((Number(el.text()) || 0) - 1);
+            update();
         })));
         ressource.requires.forEach(function (res) { return addRequire(factory, res); });
         update();

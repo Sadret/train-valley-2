@@ -24,18 +24,20 @@ export function update() {
             const requires = obj.find(".ressources>*").map(
                 (_, req) => $(req).data("ressource") as Ressource
             ).get();
+            const amount = Number(obj.find(".number").text()) || 0;
 
             return {
                 ...ressource,
                 requires: requires,
                 needsPeople: people,
                 needsPower: power,
+                amount: amount,
             } as Ressource;
         }
     ).get();
 
     ressources.forEach(r => g.setNode(r.id, {
-        amount: 0,
+        amount: r.amount,
         needsPeople: r.needsPeople,
         needsPower: r.needsPower,
     }));
@@ -53,11 +55,15 @@ export function update() {
             ) + 1 : 0;
         });
 
-        // order.forEach(node => g.node(node).amount +=
-        //     g.successors(node)
-        //         .map(suc => g.node(suc).amount)
-        //         .reduce((acc, curr) => acc + curr, 0)
-        // );
+        // calculate amount
+        order.forEach(
+            node => g.node(node).amount +=
+                (g.predecessors(node) as string[]).map(
+                    pre => g.node(pre).amount
+                ).reduce(
+                    (acc, curr) => acc + curr, 0
+                )
+        );
 
         layout(g);
     } catch (err) {

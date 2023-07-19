@@ -41,8 +41,31 @@ body {
 	display: none;
 }
 
+.spinner {
+	margin-left: 0.5rem;
+	margin-right: 0.5rem;
+}
+
+.number {
+	content: "40";
+	font-size: xxx-large;
+	width: 4rem;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.number br {
+	display: none;
+}
+
+.number * {
+	display: inline;
+	white-space: nowrap;
+}
+
 .factory {
 	margin-bottom: 1rem;
+	gap: 0.5rem;
 }
 
 .factory .ressource {
@@ -56,10 +79,6 @@ body {
 }
 
 .button {
-	margin: 0.5rem;
-	height: 2rem;
-	width: 2rem;
-	border-radius: 1rem;
 	border: 2px solid #888;
 	box-sizing: border-box;
 	background: #BBB;
@@ -68,6 +87,31 @@ body {
 
 .button:hover {
 	opacity: 75%;
+}
+
+.button.up {
+	margin-top: 0;
+	border-top-left-radius: 1rem;
+	border-top-right-radius: 1rem;
+	margin-bottom: -2px;
+}
+
+.button.down {
+	border-bottom-left-radius: 1rem;
+	border-bottom-right-radius: 1rem;
+	margin-top: -2px;
+	margin-bottom: 0;
+}
+
+.round {
+	height: 2rem;
+	width: 2rem;
+	border-radius: 1rem;
+	margin: 0.5rem;
+}
+
+.stretch {
+	flex: auto 1 1;
 }
 
 .ressource {
@@ -92,12 +136,13 @@ body {
 	border-bottom: 1px solid black;
 }
 
-.plus, .toggle {
+.plus, .minus, .toggle {
 	position: relative;
 }
 
 .plus::before,
 .plus::after,
+.minus::before,
 .toggle::before,
 .toggle::after {
 	content: "";
@@ -105,7 +150,8 @@ body {
 }
 
 .plus::before,
-.plus::after {
+.plus::after,
+.minus::before {
 	background-color: #444;
 	top: 40%;
 	bottom: 40%;
@@ -153,19 +199,50 @@ body {
 	transform: rotate(+45deg);
 }
 
-.arrLeft {
+.arrow {
 	position: relative;
-	height: 1.5rem;
-	width: 1.5rem;
-	margin-left: 0.5rem;
-	margin-right: 0.5rem;
 }
 
-.arrLeft::before,
-.arrLeft::after {
+.arrow.left {
+	height: 1.5rem;
+	width: 1.5rem;
+}
+
+.arrow.up,
+.arrow.down {
+	height: 2rem;
+	width: 2rem;
+}
+
+.arrow::before,
+.arrow::after {
 	content: "";
 	position: absolute;
 	background-color: #444;
+}
+
+.arrow.up::before,
+.arrow.up::after,
+.arrow.down::before,
+.arrow.down::after {
+	top: 20%;
+	bottom: 20%;
+	left: 41%;
+	right: 41%;
+}
+
+.arrow.up::before,
+.arrow.up::after {
+	transform-origin: 50% 15%;
+}
+
+.arrow.down::before,
+.arrow.down::after {
+	transform-origin: 50% 85%;
+}
+
+.arrow.left::before,
+.arrow.left::after {
 	top: 35%;
 	bottom: 35%;
 	left: 0;
@@ -173,11 +250,11 @@ body {
 	transform-origin: 15% 50%;
 }
 
-.arrLeft::before {
+.arrow::before {
 	transform: rotate(45deg);
 }
 
-.arrLeft::after {
+.arrow::after {
 	transform: rotate(-45deg);
 }
 
@@ -232,7 +309,6 @@ body {
 	height: 50px;
 }
 
-/* OLD */
 svg {
 	text-anchor: middle;
 	dominant-baseline: central;
