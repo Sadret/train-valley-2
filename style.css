@@ -14,13 +14,18 @@ body {
 	margin: 2rem;
 }
 
-#left {
-	flex: auto 1 1;
+#canvas {
+	display: block;
+	margin: auto;
 }
 
-#canvas {
-	flex: auto 0 0;
-	width: 512px;
+#content {
+	flex-wrap: wrap-reverse;
+}
+
+#content>div {
+	min-width: 25%;
+	flex: 1 0 auto;
 }
 
 .box {

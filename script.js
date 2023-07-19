@@ -27757,6 +27757,11 @@
         var svg = document.getElementById("canvas");
         var radius = 20;
         svg.innerHTML = "";
+        // resize svg
+        var width = g.edges().reduce(function (acc, edge) { return Math.max(acc, g.edge(edge).points.reduce(function (acc, point) { return Math.max(acc, point.x); }, 0)); }, 0);
+        var height = g.edges().reduce(function (acc, edge) { return Math.max(acc, g.edge(edge).points.reduce(function (acc, point) { return Math.max(acc, point.y); }, 0)); }, 0);
+        $("#canvas").css("height", height + 50).css("width", width + 50);
+        // draw edges
         g.edges().forEach(function (edge) {
             var points = g.edge(edge).points;
             var last = points.pop();
@@ -27766,6 +27771,7 @@
                 last = next;
             }
         });
+        // draw nodes
         g.nodes().forEach(function (node) {
             var v = g.node(node);
             svg.appendChild(circle(v.x, v.y, radius));
@@ -27785,9 +27791,9 @@
                 text.setAttribute("y", "".concat(v.y - 20));
                 text.textContent = "".concat(v.amount);
                 svg.appendChild(text);
-                var width = text.getComputedTextLength() + 10;
-                rect.setAttribute("x", "".concat(v.x + 20 - width / 2));
-                rect.setAttribute("width", "".concat(width));
+                var width_1 = text.getComputedTextLength() + 10;
+                rect.setAttribute("x", "".concat(v.x + 20 - width_1 / 2));
+                rect.setAttribute("width", "".concat(width_1));
             }
             if (!v.needsPeople) {
                 svg.appendChild(circle(v.x - 20, v.y + 20, 10, "people"));
@@ -27835,7 +27841,7 @@
         var width = Math.max.apply(Math, layout.map(function (layer) { return layer.length; }));
         layout.forEach(function (layer, level) {
             return layer.forEach(function (node, idx) {
-                g2.node(node).x = 25 + 100 * (width / 2 - layer.length / 2 + idx);
+                g2.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
                 g2.node(node).y = -50 + (layout.length - level) * 100;
             });
         });

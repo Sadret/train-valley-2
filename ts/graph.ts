@@ -123,6 +123,24 @@ function updateSVG(g: Graph) {
 
     svg.innerHTML = "";
 
+    // resize svg
+    const width = g.edges().reduce(
+        (acc, edge) => Math.max(
+            acc, g.edge(edge).points.reduce(
+                (acc: number, point: any) => Math.max(acc, point.x), 0
+            )
+        ), 0
+    );
+    const height = g.edges().reduce(
+        (acc, edge) => Math.max(
+            acc, g.edge(edge).points.reduce(
+                (acc: number, point: any) => Math.max(acc, point.y), 0
+            )
+        ), 0
+    );
+    $("#canvas").css("height", height + 50).css("width", width + 50);
+
+    // draw edges
     g.edges().forEach(edge => {
         const points = g.edge(edge).points;
 
@@ -134,6 +152,7 @@ function updateSVG(g: Graph) {
         }
     });
 
+    // draw nodes
     g.nodes().forEach(node => {
         const v: {
             x: number,
@@ -147,7 +166,6 @@ function updateSVG(g: Graph) {
         svg.appendChild(image(v.x - 20, v.y - 20, 40, node));
         {
             // amount
-
             const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
             rect.setAttribute("class", "amount");
             rect.setAttribute("x", `${v.x + 20}`);
@@ -219,7 +237,7 @@ function layout(g: Graph) {
     const width = Math.max(...layout.map(layer => layer.length));
     layout.forEach((layer, level) =>
         layer.forEach((node, idx) => {
-            g2.node(node).x = 25 + 100 * (width / 2 - layer.length / 2 + idx);
+            g2.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
             g2.node(node).y = -50 + (layout.length - level) * 100;
         })
     );
