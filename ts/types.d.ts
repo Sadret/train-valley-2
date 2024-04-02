@@ -6,16 +6,17 @@
  *****************************************************************************/
 
 type Ressource = {
-    id: string,
-    name: string,
-    requires: Ressource[],
-    needsPeople?: boolean,
-    needsPower?: boolean,
-    amount?: number,
+    id: string;
+    name: string;
+    requires: Ressource[];
+    destructed?: boolean;
+    needsPeople?: boolean;
+    needsPower?: boolean;
+    amount?: number;
 };
 
 type RessourceGroup = {
-    id: string,
-    name: string,
-    elements: Ressource[],
+    id: string;
+    name: string;
+    elements: Ressource[];
 }

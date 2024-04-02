@@ -208,7 +208,8 @@ body {
 	position: relative;
 }
 
-.arrow.left {
+.arrow.left,
+.arrow.right {
 	height: 1.5rem;
 	width: 1.5rem;
 }
@@ -236,6 +237,16 @@ body {
 	right: 41%;
 }
 
+.arrow.left::before,
+.arrow.left::after {
+	transform-origin: 15% 50%;
+}
+
+.arrow.right::before,
+.arrow.right::after {
+	transform-origin: 85% 50%;
+}
+
 .arrow.up::before,
 .arrow.up::after {
 	transform-origin: 50% 15%;
@@ -247,12 +258,13 @@ body {
 }
 
 .arrow.left::before,
-.arrow.left::after {
+.arrow.left::after,
+.arrow.right::before,
+.arrow.right::after {
 	top: 35%;
 	bottom: 35%;
 	left: 0;
 	right: 0;
-	transform-origin: 15% 50%;
 }
 
 .arrow::before {

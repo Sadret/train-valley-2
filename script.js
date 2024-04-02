@@ -27678,20 +27678,37 @@
      *****************************************************************************/
     function update() {
         var g = createGraph();
-        var ressources = $("#factories").children().map(function (_, el) {
+        var ressources = [];
+        $("#factories").children().get().forEach(function (el) {
             var obj = $(el);
             var ressource = obj.data("ressource");
+            var destructed = obj.find(".arrow").hasClass("right");
             var people = !obj.find(".people").hasClass("off");
             var power = !obj.find(".electricity").hasClass("off");
             var requires = obj.find(".ressources>*").map(function (_, req) { return $(req).data("ressource"); }).get();
             var amount = Number(obj.find(".number").text()) || 0;
-            return __assign(__assign({}, ressource), { requires: requires, needsPeople: people, needsPower: power, amount: amount });
-        }).get();
-        ressources.forEach(function (r) { return g.setNode(r.id, {
-            amount: r.amount,
-            needsPeople: r.needsPeople,
-            needsPower: r.needsPower,
-        }); });
+            if (destructed) {
+                ressources.push(__assign(__assign({}, ressource), { requires: [], needsPeople: false, needsPower: false, amount: amount }));
+                requires.forEach(function (r) {
+                    return ressources.push(__assign(__assign({}, r), { requires: [ressource], destructed: true, needsPeople: people, needsPower: power, amount: 0 }));
+                });
+            }
+            else
+                ressources.push(__assign(__assign({}, ressource), { requires: requires, needsPeople: people, needsPower: power, amount: amount }));
+        });
+        ressources.forEach(function (r) {
+            var node = g.node(r.id) || {
+                amount: 0,
+                destructed: false,
+                needsPeople: false,
+                needsPower: false,
+            };
+            node.amount += r.amount;
+            node.destructed || (node.destructed = r.destructed);
+            node.needsPeople || (node.needsPeople = r.needsPeople);
+            node.needsPower || (node.needsPower = r.needsPower);
+            g.setNode(r.id, node);
+        });
         ressources.forEach(function (r) { return r.requires.forEach(function (r2) { return g.setEdge(r.id, r2.id); }); });
         try {
             // throws exception if graph contains a cycle
@@ -27702,8 +27719,14 @@
                 g.node(node).level = (pre && pre.length) ? Math.max.apply(Math, pre.map(function (node) { return g.node(node).level; })) + 1 : 0;
             });
             // calculate amount
-            order.forEach(function (node) { return g.node(node).amount +=
-                g.predecessors(node).map(function (pre) { return g.node(pre).amount; }).reduce(function (acc, curr) { return acc + curr; }, 0); });
+            order.forEach(function (node) { return g.node(node).amount += (function (preds) {
+                var destructed = preds.some(function (pre) { return g.node(pre).destructed; }); // assumes all or none
+                var amounts = preds.map(function (pre) { return g.node(pre).amount; });
+                if (destructed)
+                    return Math.max.apply(Math, amounts);
+                else
+                    return amounts.reduce(function (acc, curr) { return acc + curr; }, 0);
+            })(g.predecessors(node)); });
             layout(g);
         }
         catch (err) {
@@ -28589,7 +28612,11 @@
         factory.append($("<div>", { class: "ressource toggle" }).css("background-image", "url(\"images/".concat(ressource.id, ".png\")")).on("click", function () {
             factory.remove();
             update();
-        }), $("<div>").append($("<div>", { class: "arrow left" })), $("<div>", { class: "requires box" }).append($("<div>", { class: "people ressource toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
+        }), $("<div>").append($("<div>", { class: "arrow left" }).on("click", function () {
+            $(this).toggleClass("left");
+            $(this).toggleClass("right");
+            update();
+        })), $("<div>", { class: "requires box" }).append($("<div>", { class: "people ressource toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
             $(this).toggleClass("off");
             update();
         }), $("<div>", {

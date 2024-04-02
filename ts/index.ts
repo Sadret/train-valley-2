@@ -38,7 +38,13 @@ function addFactory(ressource: Ressource) {
             factory.remove();
             graph.update();
         }),
-        $("<div>").append($("<div>", { class: "arrow left" })),
+        $("<div>").append(
+            $("<div>", { class: "arrow left" }).on("click", function() {
+                $(this).toggleClass("left");
+                $(this).toggleClass("right");
+                graph.update();
+            }),
+        ),
         $("<div>", { class: "requires box" }).append(
             $("<div>", { class: "people ressource toggle" }).css(
                 "background-image", `url("images/people.png")`

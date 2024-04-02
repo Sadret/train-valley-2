@@ -15,10 +15,13 @@ import solver from "javascript-lp-solver";
 export function update() {
     const g = createGraph();
 
-    const ressources = $("#factories").children().map(
-        (_, el) => {
+    const ressources: Ressource[] = [];
+
+    $("#factories").children().get().forEach(
+        el => {
             const obj = $(el);
             const ressource = obj.data("ressource") as Ressource;
+            const destructed = obj.find(".arrow").hasClass("right");
             const people = !obj.find(".people").hasClass("off");
             const power = !obj.find(".electricity").hasClass("off");
             const requires = obj.find(".ressources>*").map(
@@ -26,21 +29,49 @@ export function update() {
             ).get();
             const amount = Number(obj.find(".number").text()) || 0;
 
-            return {
-                ...ressource,
-                requires: requires,
-                needsPeople: people,
-                needsPower: power,
-                amount: amount,
-            } as Ressource;
+            if (destructed) {
+                ressources.push({
+                    ...ressource,
+                    requires: [],
+                    needsPeople: false,
+                    needsPower: false,
+                    amount: amount,
+                });
+                requires.forEach(r =>
+                    ressources.push({
+                        ...r,
+                        requires: [ressource],
+                        destructed: true,
+                        needsPeople: people,
+                        needsPower: power,
+                        amount: 0,
+                    })
+                );
+            }
+            else
+                ressources.push({
+                    ...ressource,
+                    requires: requires,
+                    needsPeople: people,
+                    needsPower: power,
+                    amount: amount,
+                });
         }
-    ).get();
+    );
 
-    ressources.forEach(r => g.setNode(r.id, {
-        amount: r.amount,
-        needsPeople: r.needsPeople,
-        needsPower: r.needsPower,
-    }));
+    ressources.forEach(r => {
+        const node = g.node(r.id) || {
+            amount: 0,
+            destructed: false,
+            needsPeople: false,
+            needsPower: false,
+        };
+        node.amount += r.amount;
+        node.destructed ||= r.destructed;
+        node.needsPeople ||=r.needsPeople;
+        node.needsPower ||=r.needsPower;
+        g.setNode(r.id, node);
+    });
     ressources.forEach(r => r.requires.forEach(r2 => g.setEdge(r.id, r2.id)));
 
     try {
@@ -57,12 +88,14 @@ export function update() {
 
         // calculate amount
         order.forEach(
-            node => g.node(node).amount +=
-                (g.predecessors(node) as string[]).map(
-                    pre => g.node(pre).amount
-                ).reduce(
-                    (acc, curr) => acc + curr, 0
-                )
+            node => g.node(node).amount += ((preds) => {
+                const destructed = preds.some(pre => g.node(pre).destructed); // assumes all or none
+                const amounts = preds.map(pre => g.node(pre).amount as number);
+                if (destructed)
+                    return Math.max(...amounts);
+                else
+                    return amounts.reduce((acc, curr) => acc + curr, 0);
+            })(g.predecessors(node) as string[])
         );
 
         layout(g);
