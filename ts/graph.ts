@@ -17,7 +17,8 @@ import solver from "javascript-lp-solver";
 export function update() {
     const g = createGraph();
 
-    const resources: (Factory & { id: Resource, amount: number })[] = [];
+    const resources = new Map<Resource, number>();
+    const factories: Factory[] = [];
 
     $("#factories").children().get().forEach(
         el => {
@@ -31,31 +32,38 @@ export function update() {
             ).get();
             const amount = Number(obj.find(".number").text()) || 0;
 
-            resources.push({
-                id: resource,
-                inputs: requires,
-                outputs: [resource],
-                needsPeople: people,
-                needsPower: power,
-                amount: amount,
-            });
+            resources.set(resource, 0);
+            requires.forEach(resource => resources.set(resource, 0));
+
+            if (destructed)
+                factories.push({
+                    inputs: requires,
+                    outputs: [resource],
+                    needsPeople: people,
+                    needsPower: power,
+                });
+            else {
+                resources.set(resource, amount);
+                factories.push({
+                    inputs: [resource],
+                    outputs: requires,
+                    needsPeople: people,
+                    needsPower: power,
+                });
+            }
         }
     );
 
-    resources.forEach(r => {
-        const node = g.node(r.id) || {
-            amount: 0,
-            destructed: false,
-            needsPeople: false,
-            needsPower: false,
-        };
-        node.amount += r.amount;
-        // node.destructed ||= r.destructed;
-        node.needsPeople ||=r.needsPeople;
-        node.needsPower ||=r.needsPower;
-        g.setNode(r.id, node);
+    resources.forEach((amount, r) => {
+        g.setNode(r, { amount: amount });
     });
-    resources.forEach(r => r.inputs.forEach(r2 => g.setEdge(r.id, r2)));
+
+    factories.forEach((f, idx) => {
+        const id = `f_${idx}`;
+        g.setNode(id, f);
+        f.inputs.forEach(r => g.setEdge(r, id));
+        f.outputs.forEach(r => g.setEdge(id, r));
+    });
 
     try {
         // throws exception if graph contains a cycle
@@ -95,11 +103,7 @@ export function update() {
 function createGraph(): Graph {
     const g = new Graph();
     g.setGraph({});
-    g.setDefaultNodeLabel(() => ({
-        needsPeople: true,
-        needsPower: false,
-        amount: 0,
-    }));
+    g.setDefaultNodeLabel(() => ({}));
     g.setDefaultEdgeLabel(() => ({}));
     return g;
 }

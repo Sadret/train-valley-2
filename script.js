@@ -27645,38 +27645,44 @@
 	 *****************************************************************************/
 	function update() {
 	    var g = createGraph();
-	    var resources = [];
+	    var resources = new Map();
+	    var factories = [];
 	    $("#factories").children().get().forEach(function (el) {
 	        var obj = $(el);
 	        var resource = obj.data("resource");
-	        obj.find(".arrow").hasClass("right");
+	        var destructed = obj.find(".arrow").hasClass("right");
 	        var people = !obj.find(".people").hasClass("off");
 	        var power = !obj.find(".electricity").hasClass("off");
 	        var requires = obj.find(".resources>*").map(function (_, req) { return $(req).data("resource"); }).get();
 	        var amount = Number(obj.find(".number").text()) || 0;
-	        resources.push({
-	            id: resource,
-	            inputs: requires,
-	            outputs: [resource],
-	            needsPeople: people,
-	            needsPower: power,
-	            amount: amount,
-	        });
+	        resources.set(resource, 0);
+	        requires.forEach(function (resource) { return resources.set(resource, 0); });
+	        if (destructed)
+	            factories.push({
+	                inputs: requires,
+	                outputs: [resource],
+	                needsPeople: people,
+	                needsPower: power,
+	            });
+	        else {
+	            resources.set(resource, amount);
+	            factories.push({
+	                inputs: [resource],
+	                outputs: requires,
+	                needsPeople: people,
+	                needsPower: power,
+	            });
+	        }
 	    });
-	    resources.forEach(function (r) {
-	        var node = g.node(r.id) || {
-	            amount: 0,
-	            destructed: false,
-	            needsPeople: false,
-	            needsPower: false,
-	        };
-	        node.amount += r.amount;
-	        // node.destructed ||= r.destructed;
-	        node.needsPeople || (node.needsPeople = r.needsPeople);
-	        node.needsPower || (node.needsPower = r.needsPower);
-	        g.setNode(r.id, node);
+	    resources.forEach(function (amount, r) {
+	        g.setNode(r, { amount: amount });
 	    });
-	    resources.forEach(function (r) { return r.inputs.forEach(function (r2) { return g.setEdge(r.id, r2); }); });
+	    factories.forEach(function (f, idx) {
+	        var id = "f_".concat(idx);
+	        g.setNode(id, f);
+	        f.inputs.forEach(function (r) { return g.setEdge(r, id); });
+	        f.outputs.forEach(function (r) { return g.setEdge(id, r); });
+	    });
 	    try {
 	        // throws exception if graph contains a cycle
 	        var order = graphlib$1.alg.topsort(g);
@@ -27707,11 +27713,7 @@
 	function createGraph() {
 	    var g = new graphlib$1.Graph();
 	    g.setGraph({});
-	    g.setDefaultNodeLabel(function () { return ({
-	        needsPeople: true,
-	        needsPower: false,
-	        amount: 0,
-	    }); });
+	    g.setDefaultNodeLabel(function () { return ({}); });
 	    g.setDefaultEdgeLabel(function () { return ({}); });
 	    return g;
 	}
@@ -28161,9 +28163,9 @@
 	        needsPeople: true,
 	        needsPower: true,
 	    },
-	    computsers: {
+	    computers: {
 	        inputs: ["engineers", "microchips", "polymers", "glass"],
-	        outputs: ["computsers"],
+	        outputs: ["computers"],
 	        needsPeople: true,
 	        needsPower: true,
 	    },
@@ -28211,7 +28213,7 @@
 	        needsPower: true,
 	    },
 	    rockets: {
-	        inputs: ["steel_plates", "microchips", "fuel", "computsers", "polymers", "engineers"],
+	        inputs: ["steel_plates", "microchips", "fuel", "computers", "polymers", "engineers"],
 	        outputs: ["rockets"],
 	        needsPeople: true,
 	        needsPower: true,
@@ -28525,7 +28527,7 @@
 	        "wire",
 	        "machine_tools",
 	        "microchips",
-	        "computsers",
+	        "computers",
 	    ],
 	    // VEHICLES
 	    [

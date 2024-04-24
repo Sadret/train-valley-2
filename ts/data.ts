@@ -50,7 +50,7 @@ export type Resource =
     "wire" |
     "machine_tools" |
     "microchips" |
-    "computsers" |
+    "computers" |
 
     // VEHICELS
     "car" |
@@ -347,9 +347,9 @@ export const presets: { [K in Resource]: Factory } = {
         needsPeople: true,
         needsPower: true,
     },
-    computsers: {
+    computers: {
         inputs: ["engineers", "microchips", "polymers", "glass"],
-        outputs: ["computsers"],
+        outputs: ["computers"],
         needsPeople: true,
         needsPower: true,
     },
@@ -398,7 +398,7 @@ export const presets: { [K in Resource]: Factory } = {
         needsPower: true,
     },
     rockets: {
-        inputs: ["steel_plates", "microchips", "fuel", "computsers", "polymers", "engineers"],
+        inputs: ["steel_plates", "microchips", "fuel", "computers", "polymers", "engineers"],
         outputs: ["rockets"],
         needsPeople: true,
         needsPower: true,
@@ -722,7 +722,7 @@ export const groups: Resource[][] = [
         "wire",
         "machine_tools",
         "microchips",
-        "computsers",
+        "computers",
     ],
 
     // VEHICLES
