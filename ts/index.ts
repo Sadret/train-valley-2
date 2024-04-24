@@ -1,39 +1,41 @@
 /*****************************************************************************
  * Copyright (c) 2023 Stephan Spengler
  *
- * The Train Valley 2 Ressource Flow Visualiser is licensed
+ * The Train Valley 2 Resource Flow Visualiser is licensed
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
 import * as graph from "./graph";
 
+import { Resource, groups, presets } from "./data";
+
 import $ from "jquery";
-import { groups } from "./data";
 
 $(() => {
-    $("#ressource-select").append(
+    $("#resource-select").append(
         groups.map(group =>
             $("<div>", { class: "group" }).append(
-                group.elements.map(ressource =>
-                    $("<div>", { class: "ressource" }).css(
-                        "background-image", `url("images/${ressource.id}.png")`
-                    ).data("ressource", ressource)
+                group.map(resource =>
+                    $("<div>", { class: "resource" }).css(
+                        "background-image", `url("images/${resource}.png")`
+                    ).data("resource", resource)
                 )
             )
         )
     ).on("mouseleave", function() { $(this).hide() });
 
-    $("#factory-add .button").on("click", event => selectRessource(event, addFactory));
+    $("#factory-add .button").on("click", event => selectResource(event, addFactory));
 });
 
-function addFactory(ressource: Ressource) {
+function addFactory(resource: Resource) {
+    const preset = presets[resource];
     const factory = $("<div>", {
         class: "factory box",
-    }).appendTo($("#factories")).data("ressource", ressource);
+    }).appendTo($("#factories")).data("resource", resource);
 
     factory.append(
-        $("<div>", { class: "ressource toggle" }).css(
-            "background-image", `url("images/${ressource.id}.png")`
+        $("<div>", { class: "resource toggle" }).css(
+            "background-image", `url("images/${resource}.png")`
         ).on("click", () => {
             factory.remove();
             graph.update();
@@ -46,14 +48,14 @@ function addFactory(ressource: Ressource) {
             }),
         ),
         $("<div>", { class: "requires box" }).append(
-            $("<div>", { class: "people ressource toggle" }).css(
+            $("<div>", { class: "people resource toggle" }).css(
                 "background-image", `url("images/people.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
                 graph.update();
             }),
             $("<div>", {
-                class: `electricity ressource toggle${ressource.needsPower ? "" : " off"}`,
+                class: `electricity resource toggle${preset.needsPower ? "" : " off"}`,
             }).css(
                 "background-image", `url("images/electricity.png")`
             ).on("click", function() {
@@ -61,9 +63,9 @@ function addFactory(ressource: Ressource) {
                 graph.update();
             }),
             $("<div>", { class: "separator" }),
-            $("<div>", { class: "ressources flex" }),
+            $("<div>", { class: "resources flex" }),
             $("<div>", { class: "button round plus" }).on("click", event =>
-                selectRessource(event, res => addRequire(factory, res))
+                selectResource(event, resource => addInput(factory, resource))
             ),
         ),
         $("<div>", { class: "stretch" }),
@@ -89,17 +91,17 @@ function addFactory(ressource: Ressource) {
         ),
     );
 
-    ressource.requires.forEach(res => addRequire(factory, res));
+    preset.inputs.forEach(input => addInput(factory, input));
 
     graph.update();
 }
 
-function addRequire(factory: JQuery<HTMLElement>, require: Ressource) {
-    factory.find(".requires .ressources").append(
-        $("<div>", { class: "ressource toggle" }).css(
-            "background-image", `url("images/${require.id}.png")`
+function addInput(factory: JQuery<HTMLElement>, input: Resource) {
+    factory.find(".requires .resources").append(
+        $("<div>", { class: "resource toggle" }).css(
+            "background-image", `url("images/${input}.png")`
         ).data(
-            "ressource", require
+            "resource", input
         ).on(
             "click", function() {
                 $(this).remove();
@@ -110,8 +112,8 @@ function addRequire(factory: JQuery<HTMLElement>, require: Ressource) {
     graph.update();
 }
 
-function selectRessource(event: JQuery.ClickEvent, callback: (ressource: Ressource) => void) {
-    const div = $("#ressource-select");
+function selectResource(event: JQuery.ClickEvent, callback: (resource: Resource) => void) {
+    const div = $("#resource-select");
 
     const w = div.outerWidth(true) || 0;
     const h = div.outerHeight(true) || 0;
@@ -122,10 +124,10 @@ function selectRessource(event: JQuery.ClickEvent, callback: (ressource: Ressour
     div.css("left", `${x}px`);
     div.css("top", `${y}px`);
 
-    div.find(".ressource").off("click").on("click", function(event) {
+    div.find(".resource").off("click").on("click", function(event) {
         if (!event.shiftKey && !event.ctrlKey)
             div.hide();
-        callback($(this).data("ressource"));
+        callback($(this).data("resource"));
     });
 
     div.show();

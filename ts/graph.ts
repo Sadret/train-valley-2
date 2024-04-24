@@ -1,12 +1,14 @@
 /*****************************************************************************
  * Copyright (c) 2023 Stephan Spengler
  *
- * The Train Valley 2 Ressource Flow Visualiser is licensed
+ * The Train Valley 2 Resource Flow Visualiser is licensed
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
 import * as dagre from "dagre";
 import * as graphlib from "graphlib";
+
+import { Factory, Resource } from "./data";
 
 import $ from "jquery";
 import { Graph } from "graphlib";
@@ -15,51 +17,32 @@ import solver from "javascript-lp-solver";
 export function update() {
     const g = createGraph();
 
-    const ressources: Ressource[] = [];
+    const resources: (Factory & { id: Resource, amount: number })[] = [];
 
     $("#factories").children().get().forEach(
         el => {
             const obj = $(el);
-            const ressource = obj.data("ressource") as Ressource;
+            const resource = obj.data("resource") as Resource;
             const destructed = obj.find(".arrow").hasClass("right");
             const people = !obj.find(".people").hasClass("off");
             const power = !obj.find(".electricity").hasClass("off");
-            const requires = obj.find(".ressources>*").map(
-                (_, req) => $(req).data("ressource") as Ressource
+            const requires = obj.find(".resources>*").map(
+                (_, req) => $(req).data("resource") as Resource
             ).get();
             const amount = Number(obj.find(".number").text()) || 0;
 
-            if (destructed) {
-                ressources.push({
-                    ...ressource,
-                    requires: [],
-                    needsPeople: false,
-                    needsPower: false,
-                    amount: amount,
-                });
-                requires.forEach(r =>
-                    ressources.push({
-                        ...r,
-                        requires: [ressource],
-                        destructed: true,
-                        needsPeople: people,
-                        needsPower: power,
-                        amount: 0,
-                    })
-                );
-            }
-            else
-                ressources.push({
-                    ...ressource,
-                    requires: requires,
-                    needsPeople: people,
-                    needsPower: power,
-                    amount: amount,
-                });
+            resources.push({
+                id: resource,
+                inputs: requires,
+                outputs: [resource],
+                needsPeople: people,
+                needsPower: power,
+                amount: amount,
+            });
         }
     );
 
-    ressources.forEach(r => {
+    resources.forEach(r => {
         const node = g.node(r.id) || {
             amount: 0,
             destructed: false,
@@ -67,12 +50,12 @@ export function update() {
             needsPower: false,
         };
         node.amount += r.amount;
-        node.destructed ||= r.destructed;
+        // node.destructed ||= r.destructed;
         node.needsPeople ||=r.needsPeople;
         node.needsPower ||=r.needsPower;
         g.setNode(r.id, node);
     });
-    ressources.forEach(r => r.requires.forEach(r2 => g.setEdge(r.id, r2.id)));
+    resources.forEach(r => r.inputs.forEach(r2 => g.setEdge(r.id, r2)));
 
     try {
         // throws exception if graph contains a cycle

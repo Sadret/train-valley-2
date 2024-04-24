@@ -6,7 +6,7 @@ body {
 	display: flex;
 }
 
-#ressource-select {
+#resource-select {
 	background: #EEE;
 	padding: 0.25rem;
 	padding-left: 0.5rem;
@@ -73,12 +73,12 @@ body {
 	gap: 0.5rem;
 }
 
-.factory .ressource {
+.factory .resource {
 	height: 75px;
 	width: 75px;
 }
 
-.factory .requires .ressource {
+.factory .requires .resource {
 	height: 50px;
 	width: 50px;
 }
@@ -119,7 +119,7 @@ body {
 	flex: auto 1 1;
 }
 
-.ressource {
+.resource {
 	background-size: contain;
 }
 
@@ -127,13 +127,13 @@ body {
 	display: flex;
 }
 
-.group .ressource {
+.group .resource {
 	height: 50px;
 	width: 50px;
 	cursor: pointer;
 }
 
-.group .ressource:hover {
+.group .resource:hover {
 	background-color: #BBB;
 }
 
