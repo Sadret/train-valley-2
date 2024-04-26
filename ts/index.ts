@@ -5,9 +5,8 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import * as graph from "./graph";
-
 import { Resource, groups, presets } from "./data";
+import { updateAmount, updateIcons, updateLayout } from "./script";
 
 import $ from "jquery";
 
@@ -38,13 +37,13 @@ function addFactory(resource: Resource) {
             "background-image", `url("images/${resource}.png")`
         ).on("click", () => {
             factory.remove();
-            graph.update();
+            updateLayout();
         }),
         $("<div>").append(
             $("<div>", { class: "arrow left" }).on("click", function() {
                 $(this).toggleClass("left");
                 $(this).toggleClass("right");
-                graph.update();
+                updateLayout();
             }),
         ),
         $("<div>", { class: "requires box" }).append(
@@ -52,7 +51,7 @@ function addFactory(resource: Resource) {
                 "background-image", `url("images/people.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
-                graph.update();
+                updateIcons(factory.index());
             }),
             $("<div>", {
                 class: `electricity resource toggle${preset.needsPower ? "" : " off"}`,
@@ -60,32 +59,32 @@ function addFactory(resource: Resource) {
                 "background-image", `url("images/electricity.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
-                graph.update();
+                updateIcons(factory.index());
             }),
             $("<div>", { class: "separator" }),
             $("<div>", { class: "resources flex" }),
             $("<div>", { class: "button round plus" }).on("click", event =>
-                selectResource(event, resource => addInput(factory, resource))
+                selectResource(event, resource => addInput(factory, resource, true))
             ),
         ),
         $("<div>", { class: "stretch" }),
         $("<div>", { class: "separator" }),
         $("<div>", { class: "number", contenteditable: true }).text("0").on(
-            "input", () => graph.update(),
+            "input", () => updateAmount(),
         ),
         $("<div>", { class: "spinner", }).append(
             $("<div>", { class: "button arrow up" }).on(
                 "click", function() {
                     const el = $(this).parents(".factory").find(".number");
                     el.text((Number(el.text()) || 0) + 1);
-                    graph.update();
+                    updateAmount();
                 }
             ),
             $("<div>", { class: "button arrow down" }).on(
                 "click", function() {
                     const el = $(this).parents(".factory").find(".number");
                     el.text((Number(el.text()) || 0) - 1);
-                    graph.update();
+                    updateAmount();
                 }
             ),
         ),
@@ -93,10 +92,10 @@ function addFactory(resource: Resource) {
 
     preset.inputs.forEach(input => addInput(factory, input));
 
-    graph.update();
+    updateLayout();
 }
 
-function addInput(factory: JQuery<HTMLElement>, input: Resource) {
+function addInput(factory: JQuery<HTMLElement>, input: Resource, update?: boolean) {
     factory.find(".requires .resources").append(
         $("<div>", { class: "resource toggle" }).css(
             "background-image", `url("images/${input}.png")`
@@ -105,11 +104,11 @@ function addInput(factory: JQuery<HTMLElement>, input: Resource) {
         ).on(
             "click", function() {
                 $(this).remove();
-                graph.update();
+                updateLayout();
             }
         )
     );
-    graph.update();
+    update && updateLayout();
 }
 
 function selectResource(event: JQuery.ClickEvent, callback: (resource: Resource) => void) {
