@@ -15,7 +15,7 @@ $(() => {
         groups.map(group =>
             $("<div>", { class: "group" }).append(
                 group.map(resource =>
-                    $("<div>", { class: "resource" }).css(
+                    $("<div>", { class: "icon" }).css(
                         "background-image", `url("images/${resource}.png")`
                     ).data("resource", resource)
                 )
@@ -23,84 +23,60 @@ $(() => {
         )
     ).on("mouseleave", function() { $(this).hide() });
 
-    $("#factory-add .button").on("click", event => selectResource(event, addFactory));
+    $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
 });
 
 function addFactory(resource: Resource) {
     const preset = presets[resource];
     const factory = $("<div>", {
         class: "factory box",
-    }).appendTo($("#factories")).data("resource", resource);
+    }).appendTo($("#factories"));
 
     factory.append(
-        $("<div>", { class: "resource toggle" }).css(
-            "background-image", `url("images/${resource}.png")`
-        ).on("click", () => {
-            factory.remove();
-            updateLayout();
-        }),
-        $("<div>").append(
-            $("<div>", { class: "arrow left" }).on("click", function() {
-                $(this).toggleClass("left");
-                $(this).toggleClass("right");
-                updateLayout();
-            }),
+        $("<div>", { class: "input flex" }).append(
+            $("<div>", { class: "icon button plus" }).on("click", event =>
+                selectResource(event, resource => addResource(factory, resource, "input"))
+            ),
+            $("<div>", { class: "resources flex" }),
         ),
-        $("<div>", { class: "requires box" }).append(
-            $("<div>", { class: "people resource toggle" }).css(
+        $("<div>", { class: "separator" }),
+        $("<div>", { class: "flex" }).append(
+            $("<div>", { class: "people icon toggle" }).css(
                 "background-image", `url("images/people.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
                 updateIcons(factory.index());
             }),
             $("<div>", {
-                class: `electricity resource toggle${preset.needsPower ? "" : " off"}`,
+                class: `electricity icon toggle${preset.needsPower ? "" : " off"}`,
             }).css(
                 "background-image", `url("images/electricity.png")`
             ).on("click", function() {
                 $(this).toggleClass("off");
                 updateIcons(factory.index());
             }),
-            $("<div>", { class: "separator" }),
-            $("<div>", { class: "resources flex" }),
-            $("<div>", { class: "button round plus" }).on("click", event =>
-                selectResource(event, resource => addInput(factory, resource, true))
-            ),
         ),
-        $("<div>", { class: "stretch" }),
         $("<div>", { class: "separator" }),
-        $("<div>", { class: "number", contenteditable: true }).text("0").on(
-            "input", () => updateAmount(),
-        ),
-        $("<div>", { class: "spinner", }).append(
-            $("<div>", { class: "button arrow up" }).on(
-                "click", function() {
-                    const el = $(this).parents(".factory").find(".number");
-                    el.text((Number(el.text()) || 0) + 1);
-                    updateAmount();
-                }
-            ),
-            $("<div>", { class: "button arrow down" }).on(
-                "click", function() {
-                    const el = $(this).parents(".factory").find(".number");
-                    el.text((Number(el.text()) || 0) - 1);
-                    updateAmount();
-                }
+        $("<div>", { class: "output flex" }).append(
+            $("<div>", { class: "resources flex" }),
+            $("<div>", { class: "icon button plus" }).on("click", event =>
+                selectResource(event, resource => addResource(factory, resource, "output"))
             ),
         ),
     );
 
-    preset.inputs.forEach(input => addInput(factory, input));
+    preset.inputs.forEach(resource => addResource(factory, resource, "input", false));
+    preset.outputs.forEach(resource => addResource(factory, resource, "output", false));
 
     updateLayout();
 }
 
-function addInput(factory: JQuery<HTMLElement>, input: Resource, update?: boolean) {
-    factory.find(".requires .resources").append(
-        $("<div>", { class: "resource toggle" }).css(
-            "background-image", `url("images/${input}.png")`
+function addResource(factory: JQuery<HTMLElement>, resource: Resource, role: "input" | "output", update = true) {
+    factory.find(`.${role} .resources`).append(
+        $("<div>", { class: "icon toggle" }).css(
+            "background-image", `url("images/${resource}.png")`
         ).data(
-            "resource", input
+            "resource", resource
         ).on(
             "click", function() {
                 $(this).remove();
@@ -108,7 +84,8 @@ function addInput(factory: JQuery<HTMLElement>, input: Resource, update?: boolea
             }
         )
     );
-    update && updateLayout();
+    if (update)
+        updateLayout();
 }
 
 function selectResource(event: JQuery.ClickEvent, callback: (resource: Resource) => void) {
@@ -123,7 +100,7 @@ function selectResource(event: JQuery.ClickEvent, callback: (resource: Resource)
     div.css("left", `${x}px`);
     div.css("top", `${y}px`);
 
-    div.find(".resource").off("click").on("click", function(event) {
+    div.find(".icon").off("click").on("click", function(event) {
         if (!event.shiftKey && !event.ctrlKey)
             div.hide();
         callback($(this).data("resource"));

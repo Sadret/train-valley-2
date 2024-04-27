@@ -28504,30 +28504,19 @@
         var factories = [];
         $("#factories").children().get().forEach(function (el) {
             var obj = $(el);
-            var resource = obj.data("resource");
-            var destructed = obj.find(".arrow").hasClass("right");
+            window.x = obj;
             var people = !obj.find(".people").hasClass("off");
             var power = !obj.find(".electricity").hasClass("off");
-            var requires = obj.find(".resources>*").map(function (_, req) { return $(req).data("resource"); }).get();
-            var amount = Number(obj.find(".number").text()) || 0;
-            resources.set(resource, 0);
-            requires.forEach(function (resource) { return resources.set(resource, 0); });
-            if (destructed)
-                factories.push({
-                    inputs: requires,
-                    outputs: [resource],
-                    needsPeople: people,
-                    needsPower: power,
-                });
-            else {
-                resources.set(resource, amount);
-                factories.push({
-                    inputs: [resource],
-                    outputs: requires,
-                    needsPeople: people,
-                    needsPower: power,
-                });
-            }
+            var inputs = obj.find(".input>.resources>*").map(function (_, req) { return $(req).data("resource"); }).get();
+            var outputs = obj.find(".output>.resources>*").map(function (_, req) { return $(req).data("resource"); }).get();
+            inputs.forEach(function (resource) { return resources.set(resource, 0); });
+            outputs.forEach(function (resource) { return resources.set(resource, 0); });
+            factories.push({
+                inputs: inputs,
+                outputs: outputs,
+                needsPeople: people,
+                needsPower: power,
+            });
         });
         resources.forEach(function (amount, r) {
             graph.setNode(r, __assign(__assign({}, base), { type: "resource", amount: amount }));
@@ -28701,6 +28690,32 @@
         text.textContent = content;
         return text;
     }
+    // function createEquilateralTriangle(svg, cx, cy, width, r, color, clazz) {
+    //     const height = Math.sqrt(3) / 2 * width;
+    //
+    //     const points = [
+    //         [cx - width / 2, cy + height / 3],
+    //         [cx, cy - height / 3 * 2],
+    //         [cx + width / 2, cy + height / 3],
+    //     ];
+    //
+    //     const triangle = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    //     triangle.setAttribute("class", clazz);
+    //     triangle.setAttribute('points', points.map(pt => pt.join(',')).join(' '));
+    //     triangle.setAttribute('fill', color);
+    //     triangle.setAttribute('stroke', color);
+    //     triangle.setAttribute('stroke-width', r);
+    //     triangle.setAttribute('stroke-linejoin', "round"); // css?
+    //
+    //     svg.appendChild(triangle);
+    // }
+    //
+    // // Create the SVG element
+    // const svg = document.getElementById('triangle');
+    //
+    // // Adjust the dimensions and styling as needed
+    // createEquilateralTriangle(svg, 100, 100, 100, 50, 'orange', 'outer');
+    // createEquilateralTriangle(svg, 100, 100, 100, 40, 'yellow', 'inner');
 
     /*****************************************************************************
      * Copyright (c) 2023 Stephan Spengler
@@ -28708,22 +28723,6 @@
      * The Train Valley 2 Resource Flow Visualiser is licensed
      * under the GNU General Public License version 3.
      *****************************************************************************/
-    function updateAmount(graph, order) {
-        if (!graph || !order)
-            return updateLayout();
-        // calculate amount
-        order.forEach(function (node) {
-            var preds = graph.predecessors(node);
-            var label = graph.node(node);
-            var amounts = preds.map(function (pre) { return graph.node(pre).amount; });
-            switch (graph.node(node).type) {
-                case "factory":
-                    label.amount = Math.max.apply(Math, amounts);
-                case "resource":
-                    label.amount += amounts.reduce(function (acc, curr) { return acc + curr; }, 0);
-            }
-        });
-    }
     function updateIcons(_factoryIndex) {
         updateLayout();
     }
@@ -28755,51 +28754,41 @@
     $(function () {
         $("#resource-select").append(groups.map(function (group) {
             return $("<div>", { class: "group" }).append(group.map(function (resource) {
-                return $("<div>", { class: "resource" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource);
+                return $("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource);
             }));
         })).on("mouseleave", function () { $(this).hide(); });
-        $("#factory-add .button").on("click", function (event) { return selectResource(event, addFactory); });
+        $("#factory-add").addClass("add").on("click", function (event) { return selectResource(event, addFactory); });
     });
     function addFactory(resource) {
         var preset = presets[resource];
         var factory = $("<div>", {
             class: "factory box",
-        }).appendTo($("#factories")).data("resource", resource);
-        factory.append($("<div>", { class: "resource toggle" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).on("click", function () {
-            factory.remove();
-            updateLayout();
-        }), $("<div>").append($("<div>", { class: "arrow left" }).on("click", function () {
-            $(this).toggleClass("left");
-            $(this).toggleClass("right");
-            updateLayout();
-        })), $("<div>", { class: "requires box" }).append($("<div>", { class: "people resource toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
+        }).appendTo($("#factories"));
+        factory.append($("<div>", { class: "input flex" }).append($("<div>", { class: "icon button plus" }).on("click", function (event) {
+            return selectResource(event, function (resource) { return addResource(factory, resource, "input"); });
+        }), $("<div>", { class: "resources flex" })), $("<div>", { class: "separator" }), $("<div>", { class: "flex" }).append($("<div>", { class: "people icon toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
             $(this).toggleClass("off");
             updateIcons(factory.index());
         }), $("<div>", {
-            class: "electricity resource toggle".concat(preset.needsPower ? "" : " off"),
+            class: "electricity icon toggle".concat(preset.needsPower ? "" : " off"),
         }).css("background-image", "url(\"images/electricity.png\")").on("click", function () {
             $(this).toggleClass("off");
             updateIcons(factory.index());
-        }), $("<div>", { class: "separator" }), $("<div>", { class: "resources flex" }), $("<div>", { class: "button round plus" }).on("click", function (event) {
-            return selectResource(event, function (resource) { return addInput(factory, resource, true); });
-        })), $("<div>", { class: "stretch" }), $("<div>", { class: "separator" }), $("<div>", { class: "number", contenteditable: true }).text("0").on("input", function () { return updateAmount(); }), $("<div>", { class: "spinner", }).append($("<div>", { class: "button arrow up" }).on("click", function () {
-            var el = $(this).parents(".factory").find(".number");
-            el.text((Number(el.text()) || 0) + 1);
-            updateAmount();
-        }), $("<div>", { class: "button arrow down" }).on("click", function () {
-            var el = $(this).parents(".factory").find(".number");
-            el.text((Number(el.text()) || 0) - 1);
-            updateAmount();
+        })), $("<div>", { class: "separator" }), $("<div>", { class: "output flex" }).append($("<div>", { class: "resources flex" }), $("<div>", { class: "icon button plus" }).on("click", function (event) {
+            return selectResource(event, function (resource) { return addResource(factory, resource, "output"); });
         })));
-        preset.inputs.forEach(function (input) { return addInput(factory, input); });
+        preset.inputs.forEach(function (resource) { return addResource(factory, resource, "input", false); });
+        preset.outputs.forEach(function (resource) { return addResource(factory, resource, "output", false); });
         updateLayout();
     }
-    function addInput(factory, input, update) {
-        factory.find(".requires .resources").append($("<div>", { class: "resource toggle" }).css("background-image", "url(\"images/".concat(input, ".png\")")).data("resource", input).on("click", function () {
+    function addResource(factory, resource, role, update) {
+        if (update === void 0) { update = true; }
+        factory.find(".".concat(role, " .resources")).append($("<div>", { class: "icon toggle" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource).on("click", function () {
             $(this).remove();
             updateLayout();
         }));
-        update && updateLayout();
+        if (update)
+            updateLayout();
     }
     function selectResource(event, callback) {
         var div = $("#resource-select");
@@ -28809,7 +28798,7 @@
         var y = Math.max(0, event.clientY - h / 2);
         div.css("left", "".concat(x, "px"));
         div.css("top", "".concat(y, "px"));
-        div.find(".resource").off("click").on("click", function (event) {
+        div.find(".icon").off("click").on("click", function (event) {
             if (!event.shiftKey && !event.ctrlKey)
                 div.hide();
             callback($(this).data("resource"));

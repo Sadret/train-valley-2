@@ -61,34 +61,25 @@ export function createGraph(): Graph {
     $("#factories").children().get().forEach(
         el => {
             const obj = $(el);
-            const resource = obj.data("resource") as Resource;
-            const destructed = obj.find(".arrow").hasClass("right");
+            window.x = obj;
             const people = !obj.find(".people").hasClass("off");
             const power = !obj.find(".electricity").hasClass("off");
-            const requires = obj.find(".resources>*").map(
+            const inputs = obj.find(".input>.resources>*").map(
                 (_, req) => $(req).data("resource") as Resource
             ).get();
-            const amount = Number(obj.find(".number").text()) || 0;
+            const outputs = obj.find(".output>.resources>*").map(
+                (_, req) => $(req).data("resource") as Resource
+            ).get();
 
-            resources.set(resource, 0);
-            requires.forEach(resource => resources.set(resource, 0));
+            inputs.forEach(resource => resources.set(resource, 0));
+            outputs.forEach(resource => resources.set(resource, 0));
 
-            if (destructed)
-                factories.push({
-                    inputs: requires,
-                    outputs: [resource],
-                    needsPeople: people,
-                    needsPower: power,
-                });
-            else {
-                resources.set(resource, amount);
-                factories.push({
-                    inputs: [resource],
-                    outputs: requires,
-                    needsPeople: people,
-                    needsPower: power,
-                });
-            }
+            factories.push({
+                inputs: inputs,
+                outputs: outputs,
+                needsPeople: people,
+                needsPower: power,
+            });
         }
     );
 
