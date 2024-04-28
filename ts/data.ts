@@ -114,14 +114,14 @@ export type Resource =
     "electric_motors" |
     "robots";
 
-export type Factory = {
+export type FactoryDesc = {
     inputs: Resource[];
     outputs: Resource[];
-    needsPeople?: boolean;
-    needsPower?: boolean;
+    needsPeople: boolean;
+    needsPower: boolean;
 }
 
-export const presets: { [K in Resource]: Factory } = {
+export const presets: { [K in Resource]: FactoryDesc } = {
     // MINING
     iron_ore: {
         inputs: [],

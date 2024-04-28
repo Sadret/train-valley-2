@@ -5,10 +5,83 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import { Graph } from "graphlib";
+import * as dagre from "dagre";
+import * as graphlib from "graphlib";
+
+import { Graph, Path, Pos } from "./types";
+
 import solver from "javascript-lp-solver";
 
-export default function optimiseLayout(graph: Graph, layout: string[][]): string[][] {
+export function layout(graph: Graph<Pos, Path>): void {
+    if (graph.nodes().length === 0)
+        //empty graph
+        return;
+
+    try {
+        // throws exception if graph contains a cycle
+        const order = graphlib.alg.topsort(graph as graphlib.Graph);
+        console.log(order);
+
+        // assign level to each node
+        order.forEach(node => {
+            const pre = graph.predecessors(node) || [];
+            graph.node(node).level = pre.length ? Math.max(
+                ...pre.map(node => graph.node(node).level)
+            ) + 1 : 0;
+        });
+
+        // create subdivision of g such that no edge spans two levels
+        const helperGraph: Graph<Pos, void> = new graphlib.Graph();
+        graph.nodes().forEach(node => helperGraph.setNode(node, graph.node(node)));
+        graph.edges().forEach(edge => {
+            const v = graph.node(edge.v);
+            const w = graph.node(edge.w);
+
+            let last = edge.v;
+            for (let level = v.level + 1; level < w.level; level++) {
+                const helper = `${edge.v}_${edge.w}_${level}`;
+                helperGraph.setNode(helper, { level: level, x: 0, y: 0 });
+                helperGraph.setEdge(last, helper);
+                last = helper;
+            }
+            helperGraph.setEdge(last, edge.w);
+        });
+
+        // call LP solver
+        layoutLP(helperGraph);
+
+        // calculate edge shapes between nodes
+        graph.edges().forEach(edge => {
+            const v = graph.node(edge.v);
+            const w = graph.node(edge.w);
+
+            const points: Pos[] = [v];
+            for (let level = v.level + 1; level < w.level; level++)
+                points.push(helperGraph.node(`${edge.v}_${edge.w}_${level}`));
+            points.push(w);
+
+            graph.edge(edge).points = points;
+        });
+    } catch (err) {
+        console.log(err, "falling back to dagre");
+        console.log(graph);
+        graph.nodes().forEach(node => {
+            const label = graph.node(node) as unknown as dagre.Node;
+            label.width = 50;
+            label.height = 50;
+        });
+        dagre.layout(graph as unknown as dagre.graphlib.Graph);
+    }
+}
+
+function layoutLP(graph: Graph<Pos, any>): void {
+    // layout is string[level][idx]
+    const height = Math.max(...graph.nodes().map(node => graph.node(node).level));
+    let layout = new Array(height + 1).fill(undefined).map<string[]>(_ => []);
+    graph.nodes().forEach(node => layout[graph.node(node).level].push(node));
+    const width = Math.max(...layout.map(layer => layer.length));
+
+    // constraint and variable dictionaries
     const constraints: { [key: string]: any } = {};
     const variables: { [key: string]: any } = {};
 
@@ -102,9 +175,14 @@ export default function optimiseLayout(graph: Graph, layout: string[][]): string
         },
     });
 
-    return layout.map((nodes, level) => nodes
+    // calculate node positions, centered in each layer
+    layout.forEach((layer, level) => layer
         .map((node, i) => ({ node: node, result: result[`vx_${level}_${i}`] || 0, }))
         .sort((a, b) => a.result - b.result)
         .map(a => a.node)
+        .forEach((node, idx) => {
+            graph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
+            graph.node(node).y = 50 + level * 100;
+        })
     );
 }

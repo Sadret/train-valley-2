@@ -5,73 +5,13 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import { Graph, Point } from "./graph";
-
-import $ from "jquery";
-
-export function redrawGraph(graph: Graph) {
-    const svg = document.getElementById("canvas") as HTMLElement;
-    svg.innerHTML = "";
-
-    // resize svg
-    const value = (fun: ((p: Point) => number)) => graph.edges().reduce(
-        (acc, edge) => Math.max(
-            acc, (graph.edge(edge).points || []).reduce(
-                (acc: number, point: any) => Math.max(acc, fun(point)), 0
-            )
-        ), 0
-    );
-    const width = value(point => point.x);
-    const height = value(point => point.y);
-    $("#canvas").css("height", height + 50).css("width", width + 50);
-
-    // draw edges
-    graph.edges().forEach(edge => {
-        const points = graph.edge(edge).points || [];
-
-        let last = points.pop() as Point;
-        while (points.length > 0) {
-            const next = points.pop() as Point;
-            svg.appendChild(line(last.x, last.y, next.x, next.y));
-            last = next;
-        }
-    });
-
-    // draw nodes
-    graph.nodes().forEach(node => {
-        const v = graph.node(node);
-        switch (v.type) {
-            case "resource":
-                svg.appendChild(circle(v.x, v.y, 20));
-                svg.appendChild(image(v.x - 20, v.y - 20, 40, node));
-                const txt = text(v.x + 20, v.y - 20, String(v.amount));
-                const rct = centeredRect(v.x + 20, v.y - 20, 20, 20, "amount", 10);
-                svg.appendChild(rct);
-                svg.appendChild(txt);
-
-                const width = txt.getComputedTextLength() + 10;
-                rct.setAttribute("x", `${v.x + 20 - width / 2}`);
-                rct.setAttribute("width", `${width}`);
-
-                break;
-            case "factory":
-                svg.appendChild(centeredRect(v.x, v.y, 40, 40, "factory", 10));
-                if (!v.factory.needsPeople) {
-                    svg.appendChild(circle(v.x - 20, v.y + 20, 10, "people"));
-                    svg.appendChild(image(v.x - 30, v.y + 10, 20, "people"));
-                    svg.appendChild(line(v.x - 25, v.y + 25, v.x - 15, v.y + 15, "people"));
-                    svg.appendChild(line(v.x - 25, v.y + 15, v.x - 15, v.y + 25, "people"));
-                }
-                if (v.factory.needsPower) {
-                    svg.appendChild(circle(v.x - 20, v.y - 20, 10, "power"));
-                    svg.appendChild(image(v.x - 30, v.y - 30, 20, "electricity"));
-                }
-                break;
-        }
-    });
+export function svg(clazz = ""): SVGSVGElement {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", clazz);
+    return svg;
 }
 
-function line(x1: number, y1: number, x2: number, y2: number, clazz = ""): SVGLineElement {
+export function line(x1: number, y1: number, x2: number, y2: number, clazz = ""): SVGLineElement {
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
     line.setAttribute("class", clazz);
     line.setAttribute("x1", `${x1}`);
@@ -81,7 +21,7 @@ function line(x1: number, y1: number, x2: number, y2: number, clazz = ""): SVGLi
     return line;
 }
 
-function circle(cx: number, cy: number, r: number, clazz = ""): SVGCircleElement {
+export function circle(cx: number, cy: number, r: number, clazz = ""): SVGCircleElement {
     const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     circle.setAttribute("class", clazz);
     circle.setAttribute("cx", `${cx}`);
@@ -90,7 +30,7 @@ function circle(cx: number, cy: number, r: number, clazz = ""): SVGCircleElement
     return circle;
 }
 
-function rect(x: number, y: number, width: number, height: number, clazz = "", rx: number = 0): SVGRectElement {
+export function rect(x: number, y: number, width: number, height: number, clazz = "", rx: number = 0): SVGRectElement {
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     rect.setAttribute("class", clazz);
     rect.setAttribute("x", `${x}`);
@@ -101,11 +41,11 @@ function rect(x: number, y: number, width: number, height: number, clazz = "", r
     return rect;
 }
 
-function centeredRect(cx: number, cy: number, width: number, height: number, clazz = "", rx?: number): SVGRectElement {
+export function centeredRect(cx: number, cy: number, width: number, height: number, clazz = "", rx?: number): SVGRectElement {
     return rect(cx - width / 2, cy - height / 2, width, height, clazz, rx);
 }
 
-function image(x: number, y: number, size: number, src: string): SVGImageElement {
+export function image(x: number, y: number, size: number, src: string): SVGImageElement {
     const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
     image.setAttributeNS(null, "x", `${x}`);
     image.setAttributeNS(null, "y", `${y}`);
@@ -115,7 +55,7 @@ function image(x: number, y: number, size: number, src: string): SVGImageElement
     return image;
 }
 
-function text(x: number, y: number, content: string, clazz = ""): SVGTextElement {
+export function text(x: number, y: number, content: string, clazz = ""): SVGTextElement {
     const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
     text.setAttribute("class", clazz);
     text.setAttribute("x", `${x}`);
