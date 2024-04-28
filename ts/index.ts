@@ -12,7 +12,23 @@ import $ from "jquery";
 
 $(() => {
 
-    const model = new Model(document.getElementById("canvas") as HTMLElement, { onResourceAdd: () => { }, onResourceRemove: () => { } });
+    const model = new Model(document.getElementById("canvas") as HTMLElement);
+    model.onResourceCreate = resource =>
+        $("#resources").append(
+            $("<div>").addClass(`${resource} flex`).append(
+                $("<div>", { class: "icon" }).css(
+                    "background-image", `url("images/${resource}.png")`
+                ),
+                $("<div>", { class: "separator" }),
+                createSpinnerDiv(resource, -5),
+                createSpinnerDiv(resource, -1),
+                $("<div>", { class: "number" }).text("40"),
+                createSpinnerDiv(resource, +1),
+                createSpinnerDiv(resource, +5),
+            ),
+        );
+    model.onResourceDelete = resource => $("#resources").find(`.${resource}`).remove();
+
     $("#resource-select").append(
         groups.map(group =>
             $("<div>", { class: "group" }).append(
@@ -26,6 +42,15 @@ $(() => {
     ).on("mouseleave", function() { $(this).hide() });
 
     $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
+
+    function createSpinnerDiv(resource: Resource, step: number): JQuery<HTMLElement> {
+        return $("<div>", { class: "icon button spinner" }).on("click", function() {
+            const el = $(this).parent().find(".number");
+            const amount = (Number(el.text()) || 0) + step;
+            el.text(amount);
+            model.setAmount(resource, amount);
+        }).text(`${step > 0 ? "+" : ""}${step}`);
+    }
 
     function createResourceDiv(factory: Factory, resource: Resource, role: Role, updateModel: boolean) {
         if (updateModel)

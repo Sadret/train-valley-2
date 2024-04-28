@@ -134,11 +134,6 @@ export class Factory {
     }
 }
 
-interface ResourceHandler {
-    onResourceAdd: () => void;
-    onResourceRemove: () => void;
-}
-
 export class Model {
     private readonly graph: Graph;
     private readonly root: HTMLElement;
@@ -146,7 +141,7 @@ export class Model {
     private readonly factories: Set<Factory> = new Set();
     private readonly resources: Map<ResourceType, Resource> = new Map();
 
-    public constructor(root: HTMLElement, ressourceHandler: ResourceHandler) {
+    public constructor(root: HTMLElement) {
         this.graph = new graphlib.Graph();
         this.graph.setGraph({});
         this.graph.setDefaultNodeLabel(() => ({} as Pos));
@@ -154,6 +149,10 @@ export class Model {
         this.root = root;
         root.appendChild(this.edges = svg.svg());
     }
+
+    public onResourceCreate(_resource: ResourceType) { };
+
+    public onResourceDelete(_resource: ResourceType) { };
 
     public addFactory(desc: FactoryDesc): Factory {
         const factory = new Factory(this.graph, this.root);
@@ -174,8 +173,10 @@ export class Model {
     }
 
     public addResource(factory: Factory, type: ResourceType, role: Role, update = true): void {
-        if (!this.resources.has(type))
+        if (!this.resources.has(type)) {
             this.resources.set(type, new Resource(type, this.graph, this.root));
+            this.onResourceCreate(type);
+        }
         switch (role) {
             case "input": factory.addInput(type); break;
             case "output": factory.addOutput(type); break;
@@ -195,6 +196,10 @@ export class Model {
         this.cleanup(resource);
         if (update)
             this.update();
+    }
+
+    public setAmount(resource: ResourceType, amount: number): void {
+
     }
 
     private update(): void {
@@ -234,6 +239,7 @@ export class Model {
             if ((this.graph.neighbors(resource.type) || []).length === 0) {
                 resource.destructor();
                 this.resources.delete(resource.type);
+                this.onResourceDelete(resource.type);
             }
         });
     }

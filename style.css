@@ -8,10 +8,11 @@ body {
 
 #content {
 	flex-wrap: wrap-reverse;
+	align-items: flex-end;
+	gap: 1rem;
 }
 
-#content>div {
-	min-width: 25%;
+#left, #right {
 	flex: 1 0 auto;
 }
 
@@ -21,6 +22,15 @@ body {
 	padding-left: 0.5rem;
 	padding-right: 0.5rem;
 	margin: 2rem;
+}
+
+#resources {
+	flex-direction: column;
+	align-items: flex-start;
+	height: fit-content;
+	min-height: 3rem;
+	min-width: 25rem;
+	flex: 0 0 auto !important;
 }
 
 #canvas {
@@ -51,10 +61,10 @@ body {
 }
 
 .number {
-	content: "40";
-	font-size: xxx-large;
-	width: 4rem;
-	text-align: right;
+	font-size: 3rem;
+	line-height: 3rem;
+	width: 6rem;
+	text-align: center;
 	white-space: nowrap;
 }
 
@@ -67,13 +77,15 @@ body {
 	white-space: nowrap;
 }
 
+.spinner {
+	font-size: 2rem;
+	line-height: 3rem;
+	color: #888;
+}
+
 .factory {
 	margin-bottom: 1rem;
 	gap: 0.5rem;
-}
-
-.factory div {
-	border-radius: 1rem;
 }
 
 .input, .output {
@@ -91,10 +103,13 @@ body {
 	width: 3rem;
 	background-size: contain;
 	position: relative;
+	text-align: center;
+	user-select: none;
 }
 
 .button:hover {
 	background-color: #BBB;
+	border-radius: 1rem;
 	cursor: pointer;
 }
 

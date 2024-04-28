@@ -20,13 +20,12 @@ export function layout(graph: Graph<Pos, Path>): void {
     try {
         // throws exception if graph contains a cycle
         const order = graphlib.alg.topsort(graph as graphlib.Graph);
-        console.log(order);
 
         // assign level to each node
-        order.forEach(node => {
-            const pre = graph.predecessors(node) || [];
-            graph.node(node).level = pre.length ? Math.max(
-                ...pre.map(node => graph.node(node).level)
+        order.reverse().forEach(node => {
+            const suc = graph.successors(node) || [];
+            graph.node(node).level = suc.length ? Math.max(
+                ...suc.map(node => graph.node(node).level)
             ) + 1 : 0;
         });
 
@@ -37,14 +36,14 @@ export function layout(graph: Graph<Pos, Path>): void {
             const v = graph.node(edge.v);
             const w = graph.node(edge.w);
 
-            let last = edge.v;
-            for (let level = v.level + 1; level < w.level; level++) {
+            let last = edge.w; // start at lower level
+            for (let level = w.level + 1; level < v.level; level++) {
                 const helper = `${edge.v}_${edge.w}_${level}`;
                 helperGraph.setNode(helper, { level: level, x: 0, y: 0 });
-                helperGraph.setEdge(last, helper);
+                helperGraph.setEdge(helper, last);
                 last = helper;
             }
-            helperGraph.setEdge(last, edge.w);
+            helperGraph.setEdge(edge.v, last);
         });
 
         // call LP solver
@@ -88,19 +87,17 @@ function layoutLP(graph: Graph<Pos, any>): void {
     // X variables
     layout.forEach((nodes, level) =>
         nodes.forEach((_, i) => {
+            // X^L_i: [integer] position of i-th node within level
             variables[`vx_${level}_${i}`] = {
                 weight: 0.001, // keep order if possible
             };
 
-            constraints[`cx_${level}_${i}_1`] = {
-                min: 0,
+            // 1 <= X^L_i <= |L|
+            constraints[`cx_${level}_${i}`] = {
+                min: 1,
+                max: nodes.length,
             };
-            variables[`vx_${level}_${i}`][`cx_${level}_${i}_1`] = 1;
-
-            constraints[`cx_${level}_${i}_2`] = {
-                max: nodes.length - 1,
-            };
-            variables[`vx_${level}_${i}`][`cx_${level}_${i}_2`] = 1;
+            variables[`vx_${level}_${i}`][`cx_${level}_${i}`] = 1;
         })
     );
 
@@ -111,22 +108,18 @@ function layoutLP(graph: Graph<Pos, any>): void {
                 if (i == j)
                     continue;
 
+                // Y^level_ij: [boolean] are nodes i and j transposed
                 variables[`vy_${level}_${i}_${j}`] = {};
-                const n = nodes.length;
 
-                constraints[`cxy_${level}_${i}_${j}_1`] = {
-                    max: -1,
+                // 1 <= X^L_j - X^L_i + |L| * Y^L_ij <= |L| -1
+                // uses big-M method: (X^L_j - X^L_i) is in the range [-|L|+1, |L|-1]
+                constraints[`cxy_${level}_${i}_${j}`] = {
+                    min: 1,
+                    max: nodes.length - 1,
                 };
-                variables[`vx_${level}_${i}`][`cxy_${level}_${i}_${j}_1`] = 1;
-                variables[`vx_${level}_${j}`][`cxy_${level}_${i}_${j}_1`] = -1;
-                variables[`vy_${level}_${i}_${j}`][`cxy_${level}_${i}_${j}_1`] = -n;
-
-                constraints[`cxy_${level}_${i}_${j}_2`] = {
-                    min: 1 - n,
-                };
-                variables[`vx_${level}_${i}`][`cxy_${level}_${i}_${j}_2`] = 1;
-                variables[`vx_${level}_${j}`][`cxy_${level}_${i}_${j}_2`] = -1;
-                variables[`vy_${level}_${i}_${j}`][`cxy_${level}_${i}_${j}_2`] = -n;
+                variables[`vx_${level}_${i}`][`cxy_${level}_${i}_${j}`] = -1;
+                variables[`vx_${level}_${j}`][`cxy_${level}_${i}_${j}`] = 1;
+                variables[`vy_${level}_${i}_${j}`][`cxy_${level}_${i}_${j}`] = nodes.length;
             }
     });
 
@@ -134,31 +127,35 @@ function layoutLP(graph: Graph<Pos, any>): void {
     for (let level = 0; level < layout.length - 1; level++)
         for (let a = 0; a < layout[level].length; a++)
             for (let c = a + 1; c < layout[level].length; c++)
-                for (let bn of graph.successors(layout[level][a]) as string[])
-                    for (let dn of graph.successors(layout[level][c]) as string[]) {
+                for (let bn of graph.predecessors(layout[level][a]) as string[])
+                    for (let dn of graph.predecessors(layout[level][c]) as string[]) {
                         if (bn === dn)
                             continue;
 
                         const b = layout[level + 1].indexOf(bn);
                         const d = layout[level + 1].indexOf(dn);
 
+                        // Z^L_abcd: [boolean] do edges ab and cd cross
+                        // Z^L_abcd >= 1 <=> Y^L_ac != Y^(L+1)_bd
                         variables[`vz_${level}_${a}_${b}_${c}_${d}`] = {
                             weight: 1,
                         };
 
+                        // 0 <= Y^L_ac - Y^(L+1)_bd + Z^L_abcd
                         constraints[`cyz_${level}_${a}_${b}_${c}_${d}_1`] = {
-                            max: 0,
+                            min: 0,
                         };
                         variables[`vy_${level}_${a}_${c}`][`cyz_${level}_${a}_${b}_${c}_${d}_1`] = 1;
                         variables[`vy_${level + 1}_${b}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_1`] = -1;
-                        variables[`vz_${level}_${a}_${b}_${c}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_1`] = -1;
+                        variables[`vz_${level}_${a}_${b}_${c}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_1`] = 1;
 
+                        // 0 <= Y^(L+1)_bd - Y^L_ac + Z^L_abcd
                         constraints[`cyz_${level}_${a}_${b}_${c}_${d}_2`] = {
-                            max: 0,
+                            min: 0,
                         };
                         variables[`vy_${level}_${a}_${c}`][`cyz_${level}_${a}_${b}_${c}_${d}_2`] = -1;
                         variables[`vy_${level + 1}_${b}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_2`] = 1;
-                        variables[`vz_${level}_${a}_${b}_${c}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_2`] = -1;
+                        variables[`vz_${level}_${a}_${b}_${c}_${d}`][`cyz_${level}_${a}_${b}_${c}_${d}_2`] = 1;
                     }
 
     const ints: { [key: string]: boolean } = {};
@@ -182,7 +179,7 @@ function layoutLP(graph: Graph<Pos, any>): void {
         .map(a => a.node)
         .forEach((node, idx) => {
             graph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-            graph.node(node).y = 50 + level * 100;
+            graph.node(node).y = 50 + (height - level) * 100;
         })
     );
 }

@@ -17060,11 +17060,10 @@
 	    try {
 	        // throws exception if graph contains a cycle
 	        var order = graphlib$1.alg.topsort(graph);
-	        console.log(order);
 	        // assign level to each node
-	        order.forEach(function (node) {
-	            var pre = graph.predecessors(node) || [];
-	            graph.node(node).level = pre.length ? Math.max.apply(Math, pre.map(function (node) { return graph.node(node).level; })) + 1 : 0;
+	        order.reverse().forEach(function (node) {
+	            var suc = graph.successors(node) || [];
+	            graph.node(node).level = suc.length ? Math.max.apply(Math, suc.map(function (node) { return graph.node(node).level; })) + 1 : 0;
 	        });
 	        // create subdivision of g such that no edge spans two levels
 	        var helperGraph_1 = new graphlib$1.Graph();
@@ -17072,14 +17071,14 @@
 	        graph.edges().forEach(function (edge) {
 	            var v = graph.node(edge.v);
 	            var w = graph.node(edge.w);
-	            var last = edge.v;
-	            for (var level = v.level + 1; level < w.level; level++) {
+	            var last = edge.w; // start at lower level
+	            for (var level = w.level + 1; level < v.level; level++) {
 	                var helper = "".concat(edge.v, "_").concat(edge.w, "_").concat(level);
 	                helperGraph_1.setNode(helper, { level: level, x: 0, y: 0 });
-	                helperGraph_1.setEdge(last, helper);
+	                helperGraph_1.setEdge(helper, last);
 	                last = helper;
 	            }
-	            helperGraph_1.setEdge(last, edge.w);
+	            helperGraph_1.setEdge(edge.v, last);
 	        });
 	        // call LP solver
 	        layoutLP(helperGraph_1);
@@ -17117,17 +17116,16 @@
 	    // X variables
 	    layout.forEach(function (nodes, level) {
 	        return nodes.forEach(function (_, i) {
+	            // X^L_i: [integer] position of i-th node within level
 	            variables["vx_".concat(level, "_").concat(i)] = {
 	                weight: 0.001, // keep order if possible
 	            };
-	            constraints["cx_".concat(level, "_").concat(i, "_1")] = {
-	                min: 0,
+	            // 1 <= X^L_i <= |L|
+	            constraints["cx_".concat(level, "_").concat(i)] = {
+	                min: 1,
+	                max: nodes.length,
 	            };
-	            variables["vx_".concat(level, "_").concat(i)]["cx_".concat(level, "_").concat(i, "_1")] = 1;
-	            constraints["cx_".concat(level, "_").concat(i, "_2")] = {
-	                max: nodes.length - 1,
-	            };
-	            variables["vx_".concat(level, "_").concat(i)]["cx_".concat(level, "_").concat(i, "_2")] = 1;
+	            variables["vx_".concat(level, "_").concat(i)]["cx_".concat(level, "_").concat(i)] = 1;
 	        });
 	    });
 	    // Y variables, XY constraints
@@ -17136,49 +17134,50 @@
 	            for (var j = 0; j < nodes.length; j++) {
 	                if (i == j)
 	                    continue;
+	                // Y^level_ij: [boolean] are nodes i and j transposed
 	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)] = {};
-	                var n = nodes.length;
-	                constraints["cxy_".concat(level, "_").concat(i, "_").concat(j, "_1")] = {
-	                    max: -1,
+	                // 1 <= X^L_j - X^L_i + |L| * Y^L_ij <= |L| -1
+	                // uses big-M method: (X^L_j - X^L_i) is in the range [-|L|+1, |L|-1]
+	                constraints["cxy_".concat(level, "_").concat(i, "_").concat(j)] = {
+	                    min: 1,
+	                    max: nodes.length - 1,
 	                };
-	                variables["vx_".concat(level, "_").concat(i)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_1")] = 1;
-	                variables["vx_".concat(level, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_1")] = -1;
-	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_1")] = -n;
-	                constraints["cxy_".concat(level, "_").concat(i, "_").concat(j, "_2")] = {
-	                    min: 1 - n,
-	                };
-	                variables["vx_".concat(level, "_").concat(i)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_2")] = 1;
-	                variables["vx_".concat(level, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_2")] = -1;
-	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j, "_2")] = -n;
+	                variables["vx_".concat(level, "_").concat(i)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = -1;
+	                variables["vx_".concat(level, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = 1;
+	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = nodes.length;
 	            }
 	    });
 	    // Z variables, YZ constraints
 	    for (var level = 0; level < layout.length - 1; level++)
 	        for (var a = 0; a < layout[level].length; a++)
 	            for (var c = a + 1; c < layout[level].length; c++)
-	                for (var _i = 0, _a = graph.successors(layout[level][a]); _i < _a.length; _i++) {
+	                for (var _i = 0, _a = graph.predecessors(layout[level][a]); _i < _a.length; _i++) {
 	                    var bn = _a[_i];
-	                    for (var _b = 0, _c = graph.successors(layout[level][c]); _b < _c.length; _b++) {
+	                    for (var _b = 0, _c = graph.predecessors(layout[level][c]); _b < _c.length; _b++) {
 	                        var dn = _c[_b];
 	                        if (bn === dn)
 	                            continue;
 	                        var b = layout[level + 1].indexOf(bn);
 	                        var d = layout[level + 1].indexOf(dn);
+	                        // Z^L_abcd: [boolean] do edges ab and cd cross
+	                        // Z^L_abcd >= 1 <=> Y^L_ac != Y^(L+1)_bd
 	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)] = {
 	                            weight: 1,
 	                        };
+	                        // 0 <= Y^L_ac - Y^(L+1)_bd + Z^L_abcd
 	                        constraints["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = {
-	                            max: 0,
+	                            min: 0,
 	                        };
 	                        variables["vy_".concat(level, "_").concat(a, "_").concat(c)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = 1;
 	                        variables["vy_".concat(level + 1, "_").concat(b, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = -1;
-	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = -1;
+	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = 1;
+	                        // 0 <= Y^(L+1)_bd - Y^L_ac + Z^L_abcd
 	                        constraints["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = {
-	                            max: 0,
+	                            min: 0,
 	                        };
 	                        variables["vy_".concat(level, "_").concat(a, "_").concat(c)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = -1;
 	                        variables["vy_".concat(level + 1, "_").concat(b, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = 1;
-	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = -1;
+	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = 1;
 	                    }
 	                }
 	    var ints = {};
@@ -17200,7 +17199,7 @@
 	        .map(function (a) { return a.node; })
 	        .forEach(function (node, idx) {
 	        graph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-	        graph.node(node).y = 50 + level * 100;
+	        graph.node(node).y = 50 + (height - level) * 100;
 	    }); });
 	}
 
@@ -17299,7 +17298,7 @@
 	    return Factory;
 	}());
 	var Model = /** @class */ (function () {
-	    function Model(root, ressourceHandler) {
+	    function Model(root) {
 	        this.factories = new Set();
 	        this.resources = new Map();
 	        this.graph = new graphlib$1.Graph();
@@ -17309,6 +17308,8 @@
 	        this.root = root;
 	        root.appendChild(this.edges = svg());
 	    }
+	    Model.prototype.onResourceCreate = function (_resource) { };
+	    Model.prototype.onResourceDelete = function (_resource) { };
 	    Model.prototype.addFactory = function (desc) {
 	        var _this = this;
 	        var factory = new Factory(this.graph, this.root);
@@ -17328,8 +17329,10 @@
 	    };
 	    Model.prototype.addResource = function (factory, type, role, update) {
 	        if (update === void 0) { update = true; }
-	        if (!this.resources.has(type))
+	        if (!this.resources.has(type)) {
 	            this.resources.set(type, new Resource(type, this.graph, this.root));
+	            this.onResourceCreate(type);
+	        }
 	        switch (role) {
 	            case "input":
 	                factory.addInput(type);
@@ -17357,6 +17360,8 @@
 	        this.cleanup(resource);
 	        if (update)
 	            this.update();
+	    };
+	    Model.prototype.setAmount = function (resource, amount) {
 	    };
 	    Model.prototype.update = function () {
 	        var _this = this;
@@ -17386,6 +17391,7 @@
 	            if ((_this.graph.neighbors(resource.type) || []).length === 0) {
 	                resource.destructor();
 	                _this.resources.delete(resource.type);
+	                _this.onResourceDelete(resource.type);
 	            }
 	        });
 	    };
@@ -28753,13 +28759,25 @@
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
 	$(function () {
-	    var model = new Model(document.getElementById("canvas"), { onResourceAdd: function () { }, onResourceRemove: function () { } });
+	    var model = new Model(document.getElementById("canvas"));
+	    model.onResourceCreate = function (resource) {
+	        return $("#resources").append($("<div>").addClass("".concat(resource, " flex")).append($("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")), $("<div>", { class: "separator" }), createSpinnerDiv(resource, -5), createSpinnerDiv(resource, -1), $("<div>", { class: "number" }).text("40"), createSpinnerDiv(resource, +1), createSpinnerDiv(resource, +5)));
+	    };
+	    model.onResourceDelete = function (resource) { return $("#resources").find(".".concat(resource)).remove(); };
 	    $("#resource-select").append(groups.map(function (group) {
 	        return $("<div>", { class: "group" }).append(group.map(function (resource) {
 	            return $("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource);
 	        }));
 	    })).on("mouseleave", function () { $(this).hide(); });
 	    $("#factory-add").addClass("add").on("click", function (event) { return selectResource(event, addFactory); });
+	    function createSpinnerDiv(resource, step) {
+	        return $("<div>", { class: "icon button spinner" }).on("click", function () {
+	            var el = $(this).parent().find(".number");
+	            var amount = (Number(el.text()) || 0) + step;
+	            el.text(amount);
+	            model.setAmount(resource, amount);
+	        }).text("".concat(step > 0 ? "+" : "").concat(step));
+	    }
 	    function createResourceDiv(factory, resource, role, updateModel) {
 	        if (updateModel)
 	            model.addResource(factory, resource, role);
