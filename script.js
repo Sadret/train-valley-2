@@ -17056,7 +17056,7 @@
 	function layout(graph) {
 	    if (graph.nodes().length === 0)
 	        //empty graph
-	        return;
+	        return [];
 	    try {
 	        // throws exception if graph contains a cycle
 	        var order = graphlib$1.alg.topsort(graph);
@@ -17092,6 +17092,7 @@
 	            points.push(w);
 	            graph.edge(edge).points = points;
 	        });
+	        return order;
 	    }
 	    catch (err) {
 	        console.log(err, "falling back to dagre");
@@ -17102,6 +17103,7 @@
 	            label.height = 50;
 	        });
 	        dagre.layout(graph);
+	        return undefined;
 	    }
 	}
 	function layoutLP(graph) {
@@ -17211,12 +17213,18 @@
 	 *****************************************************************************/
 	var Resource = /** @class */ (function () {
 	    function Resource(type, graph, root) {
-	        this.amount = 0;
+	        this.baseAmount = 0;
 	        this.type = type;
 	        this.graph = graph;
-	        this.graph.setNode(type);
+	        this.graph.setNode(type, {
+	            type: "resource",
+	            amount: 0,
+	            level: 0,
+	            x: 0,
+	            y: 0,
+	        });
 	        this.svg = svg("resource");
-	        this.text = text(20, -20, String(this.amount));
+	        this.text = text(20, -20, String(0));
 	        this.rect = centeredRect(20, -20, 20, 20, "amount", 10);
 	        root.append(this.svg);
 	        this.svg.appendChild(circle(0, 0, 20));
@@ -17233,8 +17241,15 @@
 	        this.svg.setAttribute("x", "".concat(node.x));
 	        this.svg.setAttribute("y", "".concat(node.y));
 	    };
+	    Resource.prototype.getBaseAmount = function () {
+	        return this.baseAmount;
+	    };
+	    Resource.prototype.setBaseAmount = function (amount) {
+	        this.baseAmount = amount;
+	    };
 	    Resource.prototype.updateAmount = function () {
-	        this.text.textContent = String(this.amount);
+	        var amount = this.graph.node(this.type).amount;
+	        this.text.textContent = String(amount);
 	        var width = this.text.getComputedTextLength() + 10;
 	        this.rect.setAttribute("x", "".concat(20 - width / 2));
 	        this.rect.setAttribute("width", "".concat(width));
@@ -17247,7 +17262,13 @@
 	        this.needsPeople = true;
 	        this.needsPower = false;
 	        this.graph = graph;
-	        this.graph.setNode(this.id);
+	        this.graph.setNode(this.id, {
+	            type: "factory",
+	            amount: 0,
+	            level: 0,
+	            x: 0,
+	            y: 0,
+	        });
 	        root.append(this.svg = svg("factory"));
 	        this.svg.appendChild(centeredRect(0, 0, 40, 40, "factory", 10));
 	        this.svg.appendChild(circle(-20, 20, 10, "people"));
@@ -17260,6 +17281,9 @@
 	    Factory.prototype.destructor = function () {
 	        this.svg.remove();
 	        this.graph.removeNode(this.id);
+	    };
+	    Factory.prototype.getId = function () {
+	        return this.id;
 	    };
 	    Factory.prototype.updateLayout = function () {
 	        var node = this.graph.node(this.id);
@@ -17275,13 +17299,13 @@
 	        this.svg.setAttribute("class", clazz);
 	    };
 	    Factory.prototype.addInput = function (resource) {
-	        this.graph.setEdge(resource, this.id);
+	        this.graph.setEdge(resource, this.id, { points: [] });
 	    };
 	    Factory.prototype.removeInput = function (resource) {
 	        this.graph.removeEdge(resource, this.id);
 	    };
 	    Factory.prototype.addOutput = function (resource) {
-	        this.graph.setEdge(this.id, resource);
+	        this.graph.setEdge(this.id, resource, { points: [] });
 	    };
 	    Factory.prototype.removeOutput = function (resource) {
 	        this.graph.removeEdge(this.id, resource);
@@ -17299,12 +17323,11 @@
 	}());
 	var Model = /** @class */ (function () {
 	    function Model(root) {
-	        this.factories = new Set();
+	        this.factories = new Map();
 	        this.resources = new Map();
+	        this.order = undefined;
 	        this.graph = new graphlib$1.Graph();
 	        this.graph.setGraph({});
-	        this.graph.setDefaultNodeLabel(function () { return ({}); });
-	        this.graph.setDefaultEdgeLabel(function () { return ({}); });
 	        this.root = root;
 	        root.appendChild(this.edges = svg());
 	    }
@@ -17313,7 +17336,7 @@
 	    Model.prototype.addFactory = function (desc) {
 	        var _this = this;
 	        var factory = new Factory(this.graph, this.root);
-	        this.factories.add(factory);
+	        this.factories.set(factory.getId(), factory);
 	        factory.setNeedsPeople(desc.needsPeople);
 	        factory.setNeedsPower(desc.needsPower);
 	        desc.inputs.forEach(function (resource) { return _this.addResource(factory, resource, "input", false); });
@@ -17323,7 +17346,7 @@
 	    };
 	    Model.prototype.removeFactory = function (factory) {
 	        factory.destructor();
-	        this.factories.delete(factory);
+	        this.factories.delete(factory.getId());
 	        this.cleanup();
 	        this.update();
 	    };
@@ -17362,10 +17385,32 @@
 	            this.update();
 	    };
 	    Model.prototype.setAmount = function (resource, amount) {
+	        var _a;
+	        (_a = this.resources.get(resource)) === null || _a === void 0 ? void 0 : _a.setBaseAmount(amount);
+	        this.updateAmounts();
+	    };
+	    Model.prototype.updateAmounts = function () {
+	        var _this = this;
+	        var _a;
+	        (_a = this.order) === null || _a === void 0 ? void 0 : _a.forEach(function (node) {
+	            var label = _this.graph.node(node);
+	            var preds = _this.graph.successors(node) || [];
+	            var amounts = preds.map(function (pre) { return _this.graph.node(pre).amount; });
+	            switch (label.type) {
+	                case "factory":
+	                    label.amount = Math.max.apply(Math, amounts);
+	                    break;
+	                case "resource":
+	                    var resource = _this.resources.get(node);
+	                    label.amount = resource.getBaseAmount() + amounts.reduce(function (acc, curr) { return acc + curr; }, 0);
+	                    resource.updateAmount();
+	                    break;
+	            }
+	        });
 	    };
 	    Model.prototype.update = function () {
 	        var _this = this;
-	        layout(this.graph);
+	        this.order = layout(this.graph);
 	        // resize svg
 	        var max = function (fun) { return _this.graph.edges().reduce(function (acc, edge) { return Math.max(acc, (_this.graph.edge(edge).points || []).reduce(function (acc, point) { return Math.max(acc, fun(point)); }, 0)); }, 0); };
 	        this.root.style.width = String(max(function (pos) { return pos.x; }) + 50);
@@ -17384,6 +17429,7 @@
 	        // draw nodes
 	        this.resources.forEach(function (resource) { return resource.updateLayout(); });
 	        this.factories.forEach(function (factory) { return factory.updateLayout(); });
+	        this.updateAmounts();
 	    };
 	    Model.prototype.cleanup = function (resource) {
 	        var _this = this;
@@ -17397,20 +17443,6 @@
 	    };
 	    return Model;
 	}());
-	// calculate amount
-	// order.forEach(
-	//     node => {
-	//         const preds = graph.predecessors(node);
-	//         const label = graph.node(node);
-	//         const amounts = preds.map(pre => graph.node(pre).amount);
-	//         switch (graph.node(node).type) {
-	//             case "factory":
-	//                 label.amount = Math.max(...amounts);
-	//             case "resource":
-	//                 label.amount += amounts.reduce((acc, curr) => acc + curr, 0);
-	//         }
-	//     }
-	// );
 
 	var presets = {
 	    // MINING
@@ -28761,7 +28793,7 @@
 	$(function () {
 	    var model = new Model(document.getElementById("canvas"));
 	    model.onResourceCreate = function (resource) {
-	        return $("#resources").append($("<div>").addClass("".concat(resource, " flex")).append($("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")), $("<div>", { class: "separator" }), createSpinnerDiv(resource, -5), createSpinnerDiv(resource, -1), $("<div>", { class: "number" }).text("40"), createSpinnerDiv(resource, +1), createSpinnerDiv(resource, +5)));
+	        return $("#resources").append($("<div>").addClass("".concat(resource, " flex")).append($("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")), $("<div>", { class: "separator" }), createSpinnerDiv(resource, -5), createSpinnerDiv(resource, -1), $("<div>", { class: "number" }).text("0"), createSpinnerDiv(resource, +1), createSpinnerDiv(resource, +5)));
 	    };
 	    model.onResourceDelete = function (resource) { return $("#resources").find(".".concat(resource)).remove(); };
 	    $("#resource-select").append(groups.map(function (group) {

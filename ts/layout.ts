@@ -12,10 +12,10 @@ import { Graph, Path, Pos } from "./types";
 
 import solver from "javascript-lp-solver";
 
-export function layout(graph: Graph<Pos, Path>): void {
+export function layout(graph: Graph<Pos, Path>): string[] | undefined {
     if (graph.nodes().length === 0)
         //empty graph
-        return;
+        return [];
 
     try {
         // throws exception if graph contains a cycle
@@ -61,6 +61,8 @@ export function layout(graph: Graph<Pos, Path>): void {
 
             graph.edge(edge).points = points;
         });
+
+        return order;
     } catch (err) {
         console.log(err, "falling back to dagre");
         console.log(graph);
@@ -70,6 +72,8 @@ export function layout(graph: Graph<Pos, Path>): void {
             label.height = 50;
         });
         dagre.layout(graph as unknown as dagre.graphlib.Graph);
+
+        return undefined;
     }
 }
 

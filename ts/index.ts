@@ -22,7 +22,7 @@ $(() => {
                 $("<div>", { class: "separator" }),
                 createSpinnerDiv(resource, -5),
                 createSpinnerDiv(resource, -1),
-                $("<div>", { class: "number" }).text("40"),
+                $("<div>", { class: "number" }).text("0"),
                 createSpinnerDiv(resource, +1),
                 createSpinnerDiv(resource, +5),
             ),

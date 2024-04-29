@@ -13,7 +13,11 @@ import { Graph as GenericGraph, Path, Pos } from "./types";
 
 import { layout } from "./layout";
 
-type Graph = GenericGraph<Pos, Path>;
+type Node = {
+    amount: number;
+    type: "resource" | "factory";
+}
+type Graph = GenericGraph<Pos & Node, Path>;
 
 export type Role = "input" | "output";
 
@@ -25,15 +29,21 @@ class Resource {
     private readonly text: SVGTextElement;
     private readonly rect: SVGRectElement;
 
-    private amount: number = 0;
+    private baseAmount: number = 0;
 
     public constructor(type: ResourceType, graph: Graph, root: HTMLElement) {
         this.type = type;
         this.graph = graph;
-        this.graph.setNode(type);
+        this.graph.setNode(type, {
+            type: "resource",
+            amount: 0,
+            level: 0,
+            x: 0,
+            y: 0,
+        });
 
         this.svg = svg.svg("resource");
-        this.text = svg.text(20, -20, String(this.amount));
+        this.text = svg.text(20, -20, String(0));
         this.rect = svg.centeredRect(20, -20, 20, 20, "amount", 10);
 
         root.append(this.svg);
@@ -54,8 +64,17 @@ class Resource {
         this.svg.setAttribute("y", `${node.y}`);
     }
 
+    public getBaseAmount(): number {
+        return this.baseAmount;
+    }
+
+    public setBaseAmount(amount: number): void {
+        this.baseAmount = amount;
+    }
+
     public updateAmount(): void {
-        this.text.textContent = String(this.amount);
+        const amount = this.graph.node(this.type).amount;
+        this.text.textContent = String(amount);
         const width = this.text.getComputedTextLength() + 10;
         this.rect.setAttribute("x", `${20 - width / 2}`);
         this.rect.setAttribute("width", `${width}`);
@@ -74,7 +93,13 @@ export class Factory {
 
     public constructor(graph: Graph, root: HTMLElement) {
         this.graph = graph;
-        this.graph.setNode(this.id);
+        this.graph.setNode(this.id, {
+            type: "factory",
+            amount: 0,
+            level: 0,
+            x: 0,
+            y: 0,
+        });
 
         root.append(this.svg = svg.svg("factory"));
 
@@ -94,6 +119,10 @@ export class Factory {
         this.graph.removeNode(this.id);
     }
 
+    public getId(): string {
+        return this.id;
+    }
+
     public updateLayout(): void {
         const node = this.graph.node(this.id);
         this.svg.setAttribute("x", `${node.x}`);
@@ -108,7 +137,7 @@ export class Factory {
     }
 
     public addInput(resource: ResourceType): void {
-        this.graph.setEdge(resource, this.id);
+        this.graph.setEdge(resource, this.id, { points: [] });
     }
 
     public removeInput(resource: ResourceType): void {
@@ -116,7 +145,7 @@ export class Factory {
     }
 
     public addOutput(resource: ResourceType): void {
-        this.graph.setEdge(this.id, resource);
+        this.graph.setEdge(this.id, resource, { points: [] });
     }
 
     public removeOutput(resource: ResourceType): void {
@@ -138,14 +167,14 @@ export class Model {
     private readonly graph: Graph;
     private readonly root: HTMLElement;
     private readonly edges: SVGSVGElement;
-    private readonly factories: Set<Factory> = new Set();
+    private readonly factories: Map<string, Factory> = new Map();
     private readonly resources: Map<ResourceType, Resource> = new Map();
+
+    private order: string[] | undefined = undefined;
 
     public constructor(root: HTMLElement) {
         this.graph = new graphlib.Graph();
         this.graph.setGraph({});
-        this.graph.setDefaultNodeLabel(() => ({} as Pos));
-        this.graph.setDefaultEdgeLabel(() => ({} as Path));
         this.root = root;
         root.appendChild(this.edges = svg.svg());
     }
@@ -156,7 +185,7 @@ export class Model {
 
     public addFactory(desc: FactoryDesc): Factory {
         const factory = new Factory(this.graph, this.root);
-        this.factories.add(factory);
+        this.factories.set(factory.getId(), factory);
         factory.setNeedsPeople(desc.needsPeople);
         factory.setNeedsPower(desc.needsPower);
         desc.inputs.forEach(resource => this.addResource(factory, resource, "input", false));
@@ -167,7 +196,7 @@ export class Model {
 
     public removeFactory(factory: Factory): void {
         factory.destructor();
-        this.factories.delete(factory);
+        this.factories.delete(factory.getId());
         this.cleanup();
         this.update();
     }
@@ -199,11 +228,30 @@ export class Model {
     }
 
     public setAmount(resource: ResourceType, amount: number): void {
+        this.resources.get(resource) ?.setBaseAmount(amount);
+        this.updateAmounts();
+    }
 
+    private updateAmounts(): void {
+        this.order ?.forEach(node => {
+            const label = this.graph.node(node);
+            const preds = this.graph.successors(node) || [];
+            const amounts = preds.map(pre => this.graph.node(pre).amount);
+            switch (label.type) {
+                case "factory":
+                    label.amount = Math.max(...amounts);
+                    break;
+                case "resource":
+                    const resource = this.resources.get(node as ResourceType) as Resource;
+                    label.amount = resource.getBaseAmount() + amounts.reduce((acc, curr) => acc + curr, 0);
+                    resource.updateAmount();
+                    break;
+            }
+        });
     }
 
     private update(): void {
-        layout(this.graph);
+        this.order = layout(this.graph);
 
         // resize svg
         const max = (fun: ((p: Pos) => number)) => this.graph.edges().reduce(
@@ -232,6 +280,8 @@ export class Model {
         // draw nodes
         this.resources.forEach(resource => resource.updateLayout());
         this.factories.forEach(factory => factory.updateLayout());
+
+        this.updateAmounts();
     }
 
     private cleanup(resource?: Resource): void {
@@ -244,18 +294,3 @@ export class Model {
         });
     }
 }
-
-// calculate amount
-// order.forEach(
-//     node => {
-//         const preds = graph.predecessors(node);
-//         const label = graph.node(node);
-//         const amounts = preds.map(pre => graph.node(pre).amount);
-//         switch (graph.node(node).type) {
-//             case "factory":
-//                 label.amount = Math.max(...amounts);
-//             case "resource":
-//                 label.amount += amounts.reduce((acc, curr) => acc + curr, 0);
-//         }
-//     }
-// );

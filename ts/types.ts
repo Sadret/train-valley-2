@@ -10,14 +10,12 @@ import { Edge } from "graphlib";
 export interface Graph<N=void, E=void> {
     setGraph(label: any): Graph<N, E>;
 
-    setDefaultNodeLabel(labelFn: (v: string) => N): Graph<N, E>;
-    setNode(name: string, label?: N): Graph<N, E>;
+    setNode(name: string, label: N): Graph<N, E>;
     nodes(): string[];
     node(name: string): N;
     removeNode(name: string): Graph<N, E>;
 
-    setDefaultEdgeLabel(labelFn: (v: string) => E): Graph<N, E>;
-    setEdge(v: string, w: string, label?: E): Graph<N, E>;
+    setEdge(v: string, w: string, label: E): Graph<N, E>;
     edges(): Edge[];
     edge(e: Edge): E;
     edge(v: string, w: string): E;
