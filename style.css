@@ -209,6 +209,6 @@ line {
 	stroke-width: 2;
 }
 
-line.people {
-	stroke: red;
+svg.factory svg:not(.off) line {
+	visibility: hidden;
 }

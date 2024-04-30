@@ -87,9 +87,8 @@ export class Factory {
     private readonly id = `f${Factory.count++}`;
     private readonly graph: Graph;
     private readonly svg: SVGSVGElement;
-
-    private needsPeople: boolean = true;
-    private needsPower: boolean = false;
+    private readonly people: SVGSVGElement;
+    private readonly power: SVGSVGElement;
 
     public constructor(graph: Graph, root: HTMLElement) {
         this.graph = graph;
@@ -105,11 +104,15 @@ export class Factory {
 
         this.svg.appendChild(svg.rect(0, 0, 40, 20, "factory", 10));
 
-        this.svg.appendChild(svg.image(-10, 0, 20, "people"));
-        this.svg.appendChild(svg.line(-15, 5, -5, -5, "people"));
-        this.svg.appendChild(svg.line(-15, -5, -5, 5, "people"));
+        this.svg.appendChild(this.people = svg.svg(undefined, -10, 0));
+        this.people.appendChild(svg.image(0, 0, 20, "people"));
+        this.people.appendChild(svg.line(-5, 5, 5, -5));
+        this.people.appendChild(svg.line(-5, -5, 5, 5));
 
-        this.svg.appendChild(svg.image(10, 0, 20, "electricity"));
+        this.svg.appendChild(this.power = svg.svg(undefined, 10, 0));
+        this.power.appendChild(svg.image(0, 0, 20, "electricity"));
+        this.power.appendChild(svg.line(-5, 5, 5, -5));
+        this.power.appendChild(svg.line(-5, -5, 5, 5));
     }
 
     public destructor() {
@@ -125,13 +128,6 @@ export class Factory {
         const node = this.graph.node(this.id);
         this.svg.setAttribute("x", `${node.x}`);
         this.svg.setAttribute("y", `${node.y}`);
-    }
-
-    public updateClasses(): void {
-        let clazz = "factory"
-        if (this.needsPeople) clazz += " needsPeople";
-        if (this.needsPower) clazz += " needsPower";
-        this.svg.setAttribute("class", clazz);
     }
 
     public addInput(resource: ResourceType): void {
@@ -151,13 +147,11 @@ export class Factory {
     }
 
     public setNeedsPeople(needsPeople: boolean): void {
-        this.needsPeople = needsPeople;
-        this.updateClasses();
+        this.people.setAttribute("class", needsPeople ? "" : "off");
     }
 
     public setNeedsPower(needsPower: boolean): void {
-        this.needsPower = needsPower;
-        this.updateClasses();
+        this.power.setAttribute("class", needsPower ? "" : "off");
     }
 }
 

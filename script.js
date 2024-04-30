@@ -8332,10 +8332,14 @@
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	function svg(clazz) {
+	function svg(clazz, x, y) {
 	    if (clazz === void 0) { clazz = ""; }
+	    if (x === void 0) { x = 0; }
+	    if (y === void 0) { y = 0; }
 	    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	    svg.setAttribute("class", clazz);
+	    svg.setAttribute("x", "".concat(x));
+	    svg.setAttribute("y", "".concat(y));
 	    return svg;
 	}
 	function line(x1, y1, x2, y2, clazz) {
@@ -17253,8 +17257,6 @@
 	var Factory = /** @class */ (function () {
 	    function Factory(graph, root) {
 	        this.id = "f".concat(Factory.count++);
-	        this.needsPeople = true;
-	        this.needsPower = false;
 	        this.graph = graph;
 	        this.graph.setNode(this.id, {
 	            type: "factory",
@@ -17265,10 +17267,14 @@
 	        });
 	        root.append(this.svg = svg("factory"));
 	        this.svg.appendChild(rect(0, 0, 40, 20, "factory", 10));
-	        this.svg.appendChild(image(-10, 0, 20, "people"));
-	        this.svg.appendChild(line(-15, 5, -5, -5, "people"));
-	        this.svg.appendChild(line(-15, -5, -5, 5, "people"));
-	        this.svg.appendChild(image(10, 0, 20, "electricity"));
+	        this.svg.appendChild(this.people = svg(undefined, -10, 0));
+	        this.people.appendChild(image(0, 0, 20, "people"));
+	        this.people.appendChild(line(-5, 5, 5, -5));
+	        this.people.appendChild(line(-5, -5, 5, 5));
+	        this.svg.appendChild(this.power = svg(undefined, 10, 0));
+	        this.power.appendChild(image(0, 0, 20, "electricity"));
+	        this.power.appendChild(line(-5, 5, 5, -5));
+	        this.power.appendChild(line(-5, -5, 5, 5));
 	    }
 	    Factory.prototype.destructor = function () {
 	        this.svg.remove();
@@ -17281,14 +17287,6 @@
 	        var node = this.graph.node(this.id);
 	        this.svg.setAttribute("x", "".concat(node.x));
 	        this.svg.setAttribute("y", "".concat(node.y));
-	    };
-	    Factory.prototype.updateClasses = function () {
-	        var clazz = "factory";
-	        if (this.needsPeople)
-	            clazz += " needsPeople";
-	        if (this.needsPower)
-	            clazz += " needsPower";
-	        this.svg.setAttribute("class", clazz);
 	    };
 	    Factory.prototype.addInput = function (resource) {
 	        this.graph.setEdge(resource, this.id, { points: [] });
@@ -17303,12 +17301,10 @@
 	        this.graph.removeEdge(this.id, resource);
 	    };
 	    Factory.prototype.setNeedsPeople = function (needsPeople) {
-	        this.needsPeople = needsPeople;
-	        this.updateClasses();
+	        this.people.setAttribute("class", needsPeople ? "" : "off");
 	    };
 	    Factory.prototype.setNeedsPower = function (needsPower) {
-	        this.needsPower = needsPower;
-	        this.updateClasses();
+	        this.power.setAttribute("class", needsPower ? "" : "off");
 	    };
 	    Factory.count = 0;
 	    return Factory;

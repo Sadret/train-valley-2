@@ -5,9 +5,11 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-export function svg(clazz = ""): SVGSVGElement {
+export function svg(clazz = "", x = 0, y = 0): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", clazz);
+    svg.setAttribute("x", `${x}`);
+    svg.setAttribute("y", `${y}`);
     return svg;
 }
 
