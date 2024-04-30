@@ -72,12 +72,41 @@ class Resource {
         this.baseAmount = amount;
     }
 
-    public updateAmount(): void {
+    public updateAmount(mode: number): void {
         const amount = this.graph.node(this.type).amount;
-        this.text.textContent = String(amount);
+        const text = this.getText(amount, mode);
+
+        this.text.textContent = text;
         const width = this.text.getComputedTextLength() + 10;
-        this.rect.setAttribute("x", `${20 - width / 2}`);
+        this.text.setAttribute("x", `${0}`);
+        this.rect.setAttribute("x", `${0 - width / 2}`);
         this.rect.setAttribute("width", `${width}`);
+    }
+
+    private getText(amount: number, mode: number): string {
+        if (amount === 0)
+            return "0";
+
+        if (mode === 0)
+            return String(amount);
+
+        const t1 = mode + 1;
+        const t2 = mode + 2;
+
+        const a2 = amount % t1;
+        const a1 = (amount - t2 * a2) / t1;
+
+        if (a1 < 0)
+            if (amount < t1)
+                return String(amount);
+            else
+                return `${(amount - a2) / t1}⋅${t1} + ${a2}`;
+
+        let text = "";
+        if (a1 > 0) text += `${a1}⋅${t1}`;
+        if (a1 > 0 && a2 > 0) text += ` + `;
+        if (a2 > 0) text += `${a2}⋅${t2}`;
+        return text;
     }
 }
 
@@ -163,6 +192,7 @@ export class Model {
     private readonly resources: Map<ResourceType, Resource> = new Map();
 
     private order: string[] | undefined = undefined;
+    private mode: number = 0;
 
     public constructor(root: HTMLElement) {
         this.graph = new graphlib.Graph();
@@ -174,6 +204,11 @@ export class Model {
     public onResourceCreate(_resource: ResourceType) { };
 
     public onResourceDelete(_resource: ResourceType) { };
+
+    public setMode(mode: number): void {
+        this.mode = mode;
+        this.resources.forEach(resource => resource.updateAmount(this.mode));
+    }
 
     public addFactory(desc: FactoryDesc): Factory {
         const factory = new Factory(this.graph, this.root);
@@ -236,7 +271,7 @@ export class Model {
                 case "resource":
                     const resource = this.resources.get(node as ResourceType) as Resource;
                     label.amount = resource.getBaseAmount() + amounts.reduce((acc, curr) => acc + curr, 0);
-                    resource.updateAmount();
+                    resource.updateAmount(this.mode);
                     break;
             }
         });

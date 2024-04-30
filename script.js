@@ -17245,12 +17245,37 @@
 	    Resource.prototype.setBaseAmount = function (amount) {
 	        this.baseAmount = amount;
 	    };
-	    Resource.prototype.updateAmount = function () {
+	    Resource.prototype.updateAmount = function (mode) {
 	        var amount = this.graph.node(this.type).amount;
-	        this.text.textContent = String(amount);
+	        var text = this.getText(amount, mode);
+	        this.text.textContent = text;
 	        var width = this.text.getComputedTextLength() + 10;
-	        this.rect.setAttribute("x", "".concat(20 - width / 2));
+	        this.text.setAttribute("x", "".concat(0));
+	        this.rect.setAttribute("x", "".concat(0 - width / 2));
 	        this.rect.setAttribute("width", "".concat(width));
+	    };
+	    Resource.prototype.getText = function (amount, mode) {
+	        if (amount === 0)
+	            return "0";
+	        if (mode === 0)
+	            return String(amount);
+	        var t1 = mode + 1;
+	        var t2 = mode + 2;
+	        var a2 = amount % t1;
+	        var a1 = (amount - t2 * a2) / t1;
+	        if (a1 < 0)
+	            if (amount < t1)
+	                return String(amount);
+	            else
+	                return "".concat((amount - a2) / t1, "\u22C5").concat(t1, " + ").concat(a2);
+	        var text = "";
+	        if (a1 > 0)
+	            text += "".concat(a1, "\u22C5").concat(t1);
+	        if (a1 > 0 && a2 > 0)
+	            text += " + ";
+	        if (a2 > 0)
+	            text += "".concat(a2, "\u22C5").concat(t2);
+	        return text;
 	    };
 	    return Resource;
 	}());
@@ -17314,6 +17339,7 @@
 	        this.factories = new Map();
 	        this.resources = new Map();
 	        this.order = undefined;
+	        this.mode = 0;
 	        this.graph = new graphlib$1.Graph();
 	        this.graph.setGraph({});
 	        this.root = root;
@@ -17321,6 +17347,11 @@
 	    }
 	    Model.prototype.onResourceCreate = function (_resource) { };
 	    Model.prototype.onResourceDelete = function (_resource) { };
+	    Model.prototype.setMode = function (mode) {
+	        var _this = this;
+	        this.mode = mode;
+	        this.resources.forEach(function (resource) { return resource.updateAmount(_this.mode); });
+	    };
 	    Model.prototype.addFactory = function (desc) {
 	        var _this = this;
 	        var factory = new Factory(this.graph, this.root);
@@ -17391,7 +17422,7 @@
 	                case "resource":
 	                    var resource = _this.resources.get(node);
 	                    label.amount = resource.getBaseAmount() + amounts.reduce(function (acc, curr) { return acc + curr; }, 0);
-	                    resource.updateAmount();
+	                    resource.updateAmount(_this.mode);
 	                    break;
 	            }
 	        });
@@ -28789,11 +28820,20 @@
 	            return $("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource);
 	        }));
 	    })).on("mouseleave", function () { $(this).hide(); });
+	    $("#train-select").data("mode", 0).on("click", function () {
+	        var mode = ($(this).data("mode") + 1) % 6;
+	        $(this).data("mode", mode);
+	        if (mode)
+	            $(this).text("".concat(mode + 1, " + ").concat(mode + 2));
+	        else
+	            $(this).text("XXX");
+	        model.setMode(mode);
+	    });
 	    $("#factory-add").addClass("add").on("click", function (event) { return selectResource(event, addFactory); });
 	    function createSpinnerDiv(resource, step) {
 	        return $("<div>", { class: "icon button spinner" }).on("click", function () {
 	            var el = $(this).parent().find(".number");
-	            var amount = (Number(el.text()) || 0) + step;
+	            var amount = Math.max((Number(el.text()) || 0) + step, 0);
 	            el.text(amount);
 	            model.setAmount(resource, amount);
 	        }).text("".concat(step > 0 ? "+" : "").concat(step));

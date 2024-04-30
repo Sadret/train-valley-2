@@ -41,12 +41,22 @@ $(() => {
         )
     ).on("mouseleave", function() { $(this).hide() });
 
+    $("#train-select").data("mode", 0).on("click", function() {
+        const mode = ($(this).data("mode") + 1) % 6;
+        $(this).data("mode", mode);
+        if (mode)
+            $(this).text(`${mode + 1} + ${mode + 2}`);
+        else
+            $(this).text("XXX");
+        model.setMode(mode);
+    });
+
     $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
 
     function createSpinnerDiv(resource: Resource, step: number): JQuery<HTMLElement> {
         return $("<div>", { class: "icon button spinner" }).on("click", function() {
             const el = $(this).parent().find(".number");
-            const amount = (Number(el.text()) || 0) + step;
+            const amount = Math.max((Number(el.text()) || 0) + step, 0);
             el.text(amount);
             model.setAmount(resource, amount);
         }).text(`${step > 0 ? "+" : ""}${step}`);
