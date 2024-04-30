@@ -44,11 +44,11 @@ class Resource {
 
         this.svg = svg.svg("resource");
         this.text = svg.text(20, -20, String(0));
-        this.rect = svg.centeredRect(20, -20, 20, 20, "amount", 10);
+        this.rect = svg.rect(20, -20, 20, 20, "amount", 10);
 
         root.append(this.svg);
         this.svg.appendChild(svg.circle(0, 0, 20));
-        this.svg.appendChild(svg.image(-20, -20, 40, type));
+        this.svg.appendChild(svg.image(-0, -0, 40, type));
         this.svg.appendChild(this.rect);
         this.svg.appendChild(this.text);
     }
@@ -103,15 +103,13 @@ export class Factory {
 
         root.append(this.svg = svg.svg("factory"));
 
-        this.svg.appendChild(svg.centeredRect(0, 0, 40, 40, "factory", 10));
+        this.svg.appendChild(svg.rect(0, 0, 40, 20, "factory", 10));
 
-        this.svg.appendChild(svg.circle(-20, 20, 10, "people"));
-        this.svg.appendChild(svg.image(-30, 10, 20, "people"));
-        this.svg.appendChild(svg.line(-25, 25, -15, 15, "people"));
-        this.svg.appendChild(svg.line(-25, 15, -15, 25, "people"));
+        this.svg.appendChild(svg.image(-10, 0, 20, "people"));
+        this.svg.appendChild(svg.line(-15, 5, -5, -5, "people"));
+        this.svg.appendChild(svg.line(-15, -5, -5, 5, "people"));
 
-        this.svg.appendChild(svg.circle(-20, -20, 10, "power"));
-        this.svg.appendChild(svg.image(-30, -30, 20, "electricity"));
+        this.svg.appendChild(svg.image(10, 0, 20, "electricity"));
     }
 
     public destructor() {

@@ -55,10 +55,11 @@ export function layout(graph: Graph<Pos, Path>): string[] | undefined {
             const w = graph.node(edge.w);
 
             const points: Pos[] = [v];
-            for (let level = v.level + 1; level < w.level; level++)
+            for (let level = v.level - 1; level > w.level; level--)
                 points.push(helperGraph.node(`${edge.v}_${edge.w}_${level}`));
             points.push(w);
 
+            console.log(v, w, edge, points);
             graph.edge(edge).points = points;
         });
 
@@ -183,7 +184,7 @@ function layoutLP(graph: Graph<Pos, any>): void {
         .map(a => a.node)
         .forEach((node, idx) => {
             graph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-            graph.node(node).y = 50 + (height - level) * 100;
+            graph.node(node).y = 50 + (height - level) * 75;
         })
     );
 }

@@ -113,34 +113,6 @@ body {
 	cursor: pointer;
 }
 
-/*
-
-
-.button.up {
-	margin-top: 0;
-	border-top-left-radius: 1rem;
-	border-top-right-radius: 1rem;
-	margin-bottom: -2px;
-}
-
-.button.down {
-	border-bottom-left-radius: 1rem;
-	border-bottom-right-radius: 1rem;
-	margin-top: -2px;
-	margin-bottom: 0;
-}
-
-.round {
-	height: 2rem;
-	width: 2rem;
-	border-radius: 1rem;
-	margin: 0.5rem;
-}
-
-.stretch {
-	flex: auto 1 1;
-}
-*/
 .group {
 	display: flex;
 }
@@ -213,131 +185,6 @@ body {
 	transform: rotate(+45deg);
 }
 
-/*
-.arrow {
-	position: relative;
-}
-
-.arrow.left,
-.arrow.right {
-	height: 1.5rem;
-	width: 1.5rem;
-}
-
-.arrow.up,
-.arrow.down {
-	height: 2rem;
-	width: 2rem;
-}
-
-.arrow::before,
-.arrow::after {
-	content: "";
-	position: absolute;
-	background-color: #444;
-}
-
-.arrow.up::before,
-.arrow.up::after,
-.arrow.down::before,
-.arrow.down::after {
-	top: 20%;
-	bottom: 20%;
-	left: 41%;
-	right: 41%;
-}
-
-.arrow.left::before,
-.arrow.left::after {
-	transform-origin: 15% 50%;
-}
-
-.arrow.right::before,
-.arrow.right::after {
-	transform-origin: 85% 50%;
-}
-
-.arrow.up::before,
-.arrow.up::after {
-	transform-origin: 50% 15%;
-}
-
-.arrow.down::before,
-.arrow.down::after {
-	transform-origin: 50% 85%;
-}
-
-.arrow.left::before,
-.arrow.left::after,
-.arrow.right::before,
-.arrow.right::after {
-	top: 35%;
-	bottom: 35%;
-	left: 0;
-	right: 0;
-}
-
-.arrow::before {
-	transform: rotate(45deg);
-}
-
-.arrow::after {
-	transform: rotate(-45deg);
-}
-
-.foo {
-	position: relative;
-}
-
-.foo::before,
-.foo::after {
-	content: "";
-	position: absolute;
-}
-
-.foo::before {
-	top: 5px;
-	bottom: 5px;
-	left: 5px;
-	right: 5px;
-	border: 4px solid red;
-	border-radius: 20px;
-}
-
-.foo::after {
-	top: 23px;
-	bottom: 23px;
-	left: 5px;
-	right: 5px;
-	background: red;
-	transform: rotate(-45deg);
-}
-
-*/
-/* Old 2 */
-/*
-.group-header {
-	font-size: larger;
-	font-weight: bold;
-}
-
-#wrapper {
-	display: flex;
-	justify-content: space-between;
-}
-
-#wrapper>* {
-	flex: 0 0 auto;
-}
-
-#temp {
-	text-align: center;
-}
-
-#temp img {
-	height: 50px;
-}
-*/
 svg {
 	text-anchor: middle;
 	dominant-baseline: central;
@@ -355,10 +202,6 @@ circle, rect {
 
 .amount {
 	fill: #FFD157;
-}
-
-.power, .people {
-	fill: #888888;
 }
 
 line {

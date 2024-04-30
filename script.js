@@ -8357,41 +8357,37 @@
 	    circle.setAttribute("r", "".concat(r));
 	    return circle;
 	}
-	function rect(x, y, width, height, clazz, rx) {
+	function rect(cx, cy, width, height, clazz, rx) {
 	    if (clazz === void 0) { clazz = ""; }
 	    if (rx === void 0) { rx = 0; }
 	    var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
 	    rect.setAttribute("class", clazz);
-	    rect.setAttribute("x", "".concat(x));
-	    rect.setAttribute("y", "".concat(y));
+	    rect.setAttribute("x", "".concat(cx - width / 2));
+	    rect.setAttribute("y", "".concat(cy - height / 2));
 	    rect.setAttribute("width", "".concat(width));
 	    rect.setAttribute("height", "".concat(height));
 	    rect.setAttribute("rx", "".concat(rx));
 	    return rect;
 	}
-	function centeredRect(cx, cy, width, height, clazz, rx) {
-	    if (clazz === void 0) { clazz = ""; }
-	    return rect(cx - width / 2, cy - height / 2, width, height, clazz, rx);
-	}
-	function image(x, y, size, src) {
+	function image(cx, cy, size, src) {
 	    var image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-	    image.setAttributeNS(null, "x", "".concat(x));
-	    image.setAttributeNS(null, "y", "".concat(y));
+	    image.setAttributeNS(null, "x", "".concat(cx - size / 2));
+	    image.setAttributeNS(null, "y", "".concat(cy - size / 2));
 	    image.setAttributeNS(null, "width", "".concat(size));
 	    image.setAttributeNS(null, "height", "".concat(size));
 	    image.setAttributeNS("http://www.w3.org/1999/xlink", "href", "images/".concat(src, ".png"));
 	    return image;
 	}
-	function text(x, y, content, clazz) {
+	function text(cx, cy, content, clazz) {
 	    if (clazz === void 0) { clazz = ""; }
 	    var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
 	    text.setAttribute("class", clazz);
-	    text.setAttribute("x", "".concat(x));
-	    text.setAttribute("y", "".concat(y));
+	    text.setAttribute("x", "".concat(cx));
+	    text.setAttribute("y", "".concat(cy));
 	    text.textContent = content;
 	    return text;
 	}
-	// function createEquilateralTriangle(svg, cx, cy, width, r, color, clazz) {
+	// export function triangle(cx: number, cy: number, width: number, r: number, color: string, clazz = "") {
 	//     const height = Math.sqrt(3) / 2 * width;
 	//
 	//     const points = [
@@ -8400,23 +8396,20 @@
 	//         [cx + width / 2, cy + height / 3],
 	//     ];
 	//
-	//     const triangle = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+	//     const triangle = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
 	//     triangle.setAttribute("class", clazz);
-	//     triangle.setAttribute('points', points.map(pt => pt.join(',')).join(' '));
-	//     triangle.setAttribute('fill', color);
-	//     triangle.setAttribute('stroke', color);
-	//     triangle.setAttribute('stroke-width', r);
-	//     triangle.setAttribute('stroke-linejoin', "round"); // css?
+	//     triangle.setAttribute("points", points.map(pt => pt.join(",")).join(" "));
+	//     triangle.setAttribute("fill", color);
+	//     triangle.setAttribute("stroke", color);
+	//     triangle.setAttribute("stroke-width", `${r}`);
+	//     triangle.setAttribute("stroke-linejoin", "round"); // css?
 	//
-	//     svg.appendChild(triangle);
+	//     return triangle;
 	// }
 	//
-	// // Create the SVG element
-	// const svg = document.getElementById('triangle');
-	//
-	// // Adjust the dimensions and styling as needed
-	// createEquilateralTriangle(svg, 100, 100, 100, 50, 'orange', 'outer');
-	// createEquilateralTriangle(svg, 100, 100, 100, 40, 'yellow', 'inner');
+	// const s = svg();
+	// s.appendChild(triangle(100, 100, 100, 50, "orange", "outer"));
+	// s.appendChild(triangle(100, 100, 100, 40, "yellow", "inner"));
 
 	/* global window */
 
@@ -17087,9 +17080,10 @@
 	            var v = graph.node(edge.v);
 	            var w = graph.node(edge.w);
 	            var points = [v];
-	            for (var level = v.level + 1; level < w.level; level++)
+	            for (var level = v.level - 1; level > w.level; level--)
 	                points.push(helperGraph_1.node("".concat(edge.v, "_").concat(edge.w, "_").concat(level)));
 	            points.push(w);
+	            console.log(v, w, edge, points);
 	            graph.edge(edge).points = points;
 	        });
 	        return order;
@@ -17201,7 +17195,7 @@
 	        .map(function (a) { return a.node; })
 	        .forEach(function (node, idx) {
 	        graph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-	        graph.node(node).y = 50 + (height - level) * 100;
+	        graph.node(node).y = 50 + (height - level) * 75;
 	    }); });
 	}
 
@@ -17225,10 +17219,10 @@
 	        });
 	        this.svg = svg("resource");
 	        this.text = text(20, -20, String(0));
-	        this.rect = centeredRect(20, -20, 20, 20, "amount", 10);
+	        this.rect = rect(20, -20, 20, 20, "amount", 10);
 	        root.append(this.svg);
 	        this.svg.appendChild(circle(0, 0, 20));
-	        this.svg.appendChild(image(-20, -20, 40, type));
+	        this.svg.appendChild(image(-0, -0, 40, type));
 	        this.svg.appendChild(this.rect);
 	        this.svg.appendChild(this.text);
 	    }
@@ -17270,13 +17264,11 @@
 	            y: 0,
 	        });
 	        root.append(this.svg = svg("factory"));
-	        this.svg.appendChild(centeredRect(0, 0, 40, 40, "factory", 10));
-	        this.svg.appendChild(circle(-20, 20, 10, "people"));
-	        this.svg.appendChild(image(-30, 10, 20, "people"));
-	        this.svg.appendChild(line(-25, 25, -15, 15, "people"));
-	        this.svg.appendChild(line(-25, 15, -15, 25, "people"));
-	        this.svg.appendChild(circle(-20, -20, 10, "power"));
-	        this.svg.appendChild(image(-30, -30, 20, "electricity"));
+	        this.svg.appendChild(rect(0, 0, 40, 20, "factory", 10));
+	        this.svg.appendChild(image(-10, 0, 20, "people"));
+	        this.svg.appendChild(line(-15, 5, -5, -5, "people"));
+	        this.svg.appendChild(line(-15, -5, -5, 5, "people"));
+	        this.svg.appendChild(image(10, 0, 20, "electricity"));
 	    }
 	    Factory.prototype.destructor = function () {
 	        this.svg.remove();

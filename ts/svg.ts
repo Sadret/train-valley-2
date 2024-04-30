@@ -30,41 +30,37 @@ export function circle(cx: number, cy: number, r: number, clazz = ""): SVGCircle
     return circle;
 }
 
-export function rect(x: number, y: number, width: number, height: number, clazz = "", rx: number = 0): SVGRectElement {
+export function rect(cx: number, cy: number, width: number, height: number, clazz = "", rx: number = 0): SVGRectElement {
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     rect.setAttribute("class", clazz);
-    rect.setAttribute("x", `${x}`);
-    rect.setAttribute("y", `${y}`);
+    rect.setAttribute("x", `${cx - width / 2}`);
+    rect.setAttribute("y", `${cy - height / 2}`);
     rect.setAttribute("width", `${width}`);
     rect.setAttribute("height", `${height}`);
     rect.setAttribute("rx", `${rx}`);
     return rect;
 }
 
-export function centeredRect(cx: number, cy: number, width: number, height: number, clazz = "", rx?: number): SVGRectElement {
-    return rect(cx - width / 2, cy - height / 2, width, height, clazz, rx);
-}
-
-export function image(x: number, y: number, size: number, src: string): SVGImageElement {
+export function image(cx: number, cy: number, size: number, src: string): SVGImageElement {
     const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-    image.setAttributeNS(null, "x", `${x}`);
-    image.setAttributeNS(null, "y", `${y}`);
+    image.setAttributeNS(null, "x", `${cx - size / 2}`);
+    image.setAttributeNS(null, "y", `${cy - size / 2}`);
     image.setAttributeNS(null, "width", `${size}`);
     image.setAttributeNS(null, "height", `${size}`);
     image.setAttributeNS("http://www.w3.org/1999/xlink", "href", `images/${src}.png`);
     return image;
 }
 
-export function text(x: number, y: number, content: string, clazz = ""): SVGTextElement {
+export function text(cx: number, cy: number, content: string, clazz = ""): SVGTextElement {
     const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
     text.setAttribute("class", clazz);
-    text.setAttribute("x", `${x}`);
-    text.setAttribute("y", `${y}`);
+    text.setAttribute("x", `${cx}`);
+    text.setAttribute("y", `${cy}`);
     text.textContent = content;
     return text;
 }
 
-// function createEquilateralTriangle(svg, cx, cy, width, r, color, clazz) {
+// export function triangle(cx: number, cy: number, width: number, r: number, color: string, clazz = "") {
 //     const height = Math.sqrt(3) / 2 * width;
 //
 //     const points = [
@@ -73,20 +69,17 @@ export function text(x: number, y: number, content: string, clazz = ""): SVGText
 //         [cx + width / 2, cy + height / 3],
 //     ];
 //
-//     const triangle = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+//     const triangle = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
 //     triangle.setAttribute("class", clazz);
-//     triangle.setAttribute('points', points.map(pt => pt.join(',')).join(' '));
-//     triangle.setAttribute('fill', color);
-//     triangle.setAttribute('stroke', color);
-//     triangle.setAttribute('stroke-width', r);
-//     triangle.setAttribute('stroke-linejoin', "round"); // css?
+//     triangle.setAttribute("points", points.map(pt => pt.join(",")).join(" "));
+//     triangle.setAttribute("fill", color);
+//     triangle.setAttribute("stroke", color);
+//     triangle.setAttribute("stroke-width", `${r}`);
+//     triangle.setAttribute("stroke-linejoin", "round"); // css?
 //
-//     svg.appendChild(triangle);
+//     return triangle;
 // }
 //
-// // Create the SVG element
-// const svg = document.getElementById('triangle');
-//
-// // Adjust the dimensions and styling as needed
-// createEquilateralTriangle(svg, 100, 100, 100, 50, 'orange', 'outer');
-// createEquilateralTriangle(svg, 100, 100, 100, 40, 'yellow', 'inner');
+// const s = svg();
+// s.appendChild(triangle(100, 100, 100, 50, "orange", "outer"));
+// s.appendChild(triangle(100, 100, 100, 40, "yellow", "inner"));
