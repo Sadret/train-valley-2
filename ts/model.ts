@@ -97,16 +97,9 @@ class Resource {
         const a1 = (amount - t2 * a2) / t1;
 
         if (a1 < 0)
-            if (amount < t1)
-                return String(amount);
-            else
-                return `${(amount - a2) / t1}⋅${t1} + ${a2}`;
-
-        let text = "";
-        if (a1 > 0) text += `${a1}⋅${t1}`;
-        if (a1 > 0 && a2 > 0) text += ` + `;
-        if (a2 > 0) text += `${a2}⋅${t2}`;
-        return text;
+            return `${amount}: ${(amount - a2) / t1}|0 +${a2}`;
+        else
+            return `${amount}: ${a1}|${a2}`;
     }
 }
 

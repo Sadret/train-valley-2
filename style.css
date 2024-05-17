@@ -54,6 +54,8 @@ body {
 	margin: 5px;
 	cursor: pointer;
 	font-weight: bold;
+	width: 3em;
+	text-align: center;
 }
 
 #factory-add {

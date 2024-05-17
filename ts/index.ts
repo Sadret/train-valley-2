@@ -45,9 +45,9 @@ $(() => {
         const mode = ($(this).data("mode") + 1) % 6;
         $(this).data("mode", mode);
         if (mode)
-            $(this).text(`${mode + 1} + ${mode + 2}`);
+            $(this).text(`X: ${mode + 1}|${mode + 2}`);
         else
-            $(this).text("XXX");
+            $(this).text("X");
         model.setMode(mode);
     });
 

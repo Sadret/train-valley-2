@@ -17264,18 +17264,9 @@
 	        var a2 = amount % t1;
 	        var a1 = (amount - t2 * a2) / t1;
 	        if (a1 < 0)
-	            if (amount < t1)
-	                return String(amount);
-	            else
-	                return "".concat((amount - a2) / t1, "\u22C5").concat(t1, " + ").concat(a2);
-	        var text = "";
-	        if (a1 > 0)
-	            text += "".concat(a1, "\u22C5").concat(t1);
-	        if (a1 > 0 && a2 > 0)
-	            text += " + ";
-	        if (a2 > 0)
-	            text += "".concat(a2, "\u22C5").concat(t2);
-	        return text;
+	            return "".concat(amount, ": ").concat((amount - a2) / t1, "|0 +").concat(a2);
+	        else
+	            return "".concat(amount, ": ").concat(a1, "|").concat(a2);
 	    };
 	    return Resource;
 	}());
@@ -28824,9 +28815,9 @@
 	        var mode = ($(this).data("mode") + 1) % 6;
 	        $(this).data("mode", mode);
 	        if (mode)
-	            $(this).text("".concat(mode + 1, " + ").concat(mode + 2));
+	            $(this).text("X: ".concat(mode + 1, "|").concat(mode + 2));
 	        else
-	            $(this).text("XXX");
+	            $(this).text("X");
 	        model.setMode(mode);
 	    });
 	    $("#factory-add").addClass("add").on("click", function (event) { return selectResource(event, addFactory); });
