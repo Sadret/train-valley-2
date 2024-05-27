@@ -5,13 +5,13 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
+import * as dagre from "dagre";
 import * as graphlib from "graphlib";
+import * as layout from "./layout";
 import * as svg from "./svg";
 
 import { FactoryDesc, Resource as ResourceType } from "./data";
 import { Graph as GenericGraph, Path, Pos } from "./types";
-
-import { layout } from "./layout";
 
 type Node = {
     amount: number;
@@ -186,6 +186,7 @@ export class Model {
 
     private order: string[] | undefined = undefined;
     private mode: number = 0;
+    private terminateWorker = () => { };
 
     public constructor(root: HTMLElement) {
         this.graph = new graphlib.Graph();
@@ -271,8 +272,25 @@ export class Model {
     }
 
     private update(): void {
-        this.order = layout(this.graph);
+        this.terminateWorker();
 
+        this.updateOrder();
+        this.updateAmounts();
+
+        if (this.order && this.order.length > 1) {
+            this.terminateWorker = layout.layoutGraph(this.graph, this.order, () => this.applyLayout());
+        } else {
+            this.graph.nodes().forEach(node => {
+                const label = this.graph.node(node) as unknown as dagre.Node;
+                label.width = 50;
+                label.height = 50;
+            });
+            dagre.layout(this.graph as unknown as dagre.graphlib.Graph);
+            this.applyLayout();
+        }
+    }
+
+    private applyLayout(): void {
         // resize svg
         const max = (fun: ((p: Pos) => number)) => this.graph.edges().reduce(
             (acc, edge) => Math.max(
@@ -300,8 +318,6 @@ export class Model {
         // draw nodes
         this.resources.forEach(resource => resource.updateLayout());
         this.factories.forEach(factory => factory.updateLayout());
-
-        this.updateAmounts();
     }
 
     private cleanup(resource?: Resource): void {
@@ -312,5 +328,16 @@ export class Model {
                 this.onResourceDelete(resource.type);
             }
         });
+    }
+
+    private updateOrder(): void {
+        if (this.graph.nodes().length === 0)
+            this.order = [];
+        else try {
+            this.order = graphlib.alg.topsort(this.graph as graphlib.Graph);
+        } catch (e) {
+            console.log("no topological order found", e);
+            this.order = undefined;
+        }
     }
 }
