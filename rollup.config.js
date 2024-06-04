@@ -20,7 +20,29 @@ export default [{
 		commonjs(),
 		// terser({
 		// 	format: {
-		// 		preamble: "// Copyright (c) 2023 Stephan Spengler",
+		// 		preamble: "// Copyright (c) 2024 Stephan Spengler",
+		// 	},
+		// }),
+	],
+}, {
+	input: "./ts/solver.ts",
+	output: [{
+		file: "./solver.js",
+		format: "iife",
+		name: "Solver",
+		globals: {
+			fs: 'null',
+			child_process: 'null',
+		},
+	}],
+	external: ['fs', 'child_process'],
+	plugins: [
+		typescript(),
+		resolve(),
+		commonjs(),
+		// terser({
+		// 	format: {
+		// 		preamble: "// Copyright (c) 2024 Stephan Spengler",
 		// 	},
 		// }),
 	],

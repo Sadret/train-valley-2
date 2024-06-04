@@ -13245,7 +13245,7 @@
 	    parts[parts.length - 1] = "solver.js";
 	    return parts.join("/");
 	}());
-	var blobUrl = URL.createObjectURL(new Blob(["importScripts(\"".concat(solverUrl, "\"); onmessage = (m) => postMessage(solver.Solve(m.data));")], { type: "application/javascript" }));
+	var blobUrl = URL.createObjectURL(new Blob(["importScripts(\"".concat(solverUrl, "\"); onmessage = (m) => postMessage(Solver.foo(m.data));")], { type: "application/javascript" }));
 	function layoutGraph(graph, order, onFinished) {
 	    // assign level to each node
 	    order.reverse().forEach(function (node) {
@@ -13272,126 +13272,56 @@
 	    var layout = new Array(height + 1).fill(undefined).map(function (_) { return []; });
 	    helperGraph.nodes().forEach(function (node) { return layout[helperGraph.node(node).level].push(node); });
 	    var width = Math.max.apply(Math, layout.map(function (layer) { return layer.length; }));
-	    // create LP model
-	    var model = getModel(helperGraph, layout);
+	    var timeout = 100000000000;
+	    var badness = Number.POSITIVE_INFINITY;
 	    // solve LP model
 	    var worker = new Worker(blobUrl);
 	    worker.onmessage = function (e) {
 	        var result = e.data;
-	        // calculate node positions, centered in each layer
-	        layout.forEach(function (layer, level) { return layer
-	            .map(function (node, i) { return ({ node: node, result: result["vx_".concat(level, "_").concat(i)] || 0, }); })
-	            .sort(function (a, b) { return a.result - b.result; })
-	            .map(function (a) { return a.node; })
-	            .forEach(function (node, idx) {
-	            helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-	            helperGraph.node(node).y = 50 + (height - level) * 75;
-	        }); });
-	        // calculate edge shapes between nodes
-	        graph.edges().forEach(function (edge) {
-	            var v = graph.node(edge.v);
-	            var w = graph.node(edge.w);
-	            var points = [v];
-	            for (var level = v.level - 1; level > w.level; level--)
-	                points.push(helperGraph.node("".concat(edge.v, "_").concat(edge.w, "_").concat(level)));
-	            points.push(w);
-	            graph.edge(edge).points = points;
-	        });
-	        // notify caller
-	        onFinished();
-	        console.log("finished in ".concat(Date.now() - start, " ms (timeout: ").concat(model.options.timeout, " ms)"), result);
-	        // increase timeout
-	        if (!result.isIntegral) {
-	            model.options.timeout *= 10;
+	        console.log("finished in ".concat(Date.now() - start, " ms"), result.badness);
+	        if (result.badness < badness) {
+	            badness = result.badness;
+	            layout = result.layout;
+	            // calculate node positions, centered in each layer
+	            layout.forEach(function (layer, level) { return layer.forEach(function (node, idx) {
+	                helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
+	                helperGraph.node(node).y = 50 + (height - level) * 75;
+	            }); });
+	            // calculate edge shapes between nodes
+	            graph.edges().forEach(function (edge) {
+	                var v = graph.node(edge.v);
+	                var w = graph.node(edge.w);
+	                var points = [v];
+	                for (var level = v.level - 1; level > w.level; level--)
+	                    points.push(helperGraph.node("".concat(edge.v, "_").concat(edge.w, "_").concat(level)));
+	                points.push(w);
+	                graph.edge(edge).points = points;
+	            });
+	            // notify caller
+	            onFinished();
+	        }
+	        // rerun
+	        if (badness !== 0) {
 	            start = Date.now();
-	            worker.postMessage(model);
+	            timeout *= 10;
+	            worker.postMessage({
+	                nodes: helperGraph.nodes(),
+	                edges: helperGraph.edges(),
+	                layers: layout,
+	                timeout: timeout,
+	                target: badness,
+	            });
 	        }
 	    };
 	    var start = Date.now();
-	    worker.postMessage(model);
+	    worker.postMessage({
+	        nodes: helperGraph.nodes(),
+	        edges: helperGraph.edges(),
+	        layers: layout,
+	        timeout: timeout,
+	        target: Number.POSITIVE_INFINITY,
+	    });
 	    return function () { return worker.terminate(); };
-	}
-	function getModel(graph, layout) {
-	    // constraint and variable dictionaries
-	    var constraints = {};
-	    var variables = {};
-	    // X variables
-	    layout.forEach(function (nodes, level) {
-	        return nodes.forEach(function (_, i) {
-	            // X^L_i: [integer] position of i-th node within level
-	            variables["vx_".concat(level, "_").concat(i)] = {
-	                weight: 0.001, // keep order if possible
-	            };
-	            // 1 <= X^L_i <= |L|
-	            constraints["cx_".concat(level, "_").concat(i)] = {
-	                min: 1,
-	                max: nodes.length,
-	            };
-	            variables["vx_".concat(level, "_").concat(i)]["cx_".concat(level, "_").concat(i)] = 1;
-	        });
-	    });
-	    // Y variables, XY constraints
-	    layout.forEach(function (nodes, level) {
-	        for (var i = 0; i < nodes.length; i++)
-	            for (var j = 0; j < nodes.length; j++) {
-	                if (i == j)
-	                    continue;
-	                // Y^level_ij: [boolean] are nodes i and j transposed
-	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)] = {};
-	                // 1 <= X^L_j - X^L_i + |L| * Y^L_ij <= |L| -1
-	                // uses big-M method: (X^L_j - X^L_i) is in the range [-|L|+1, |L|-1]
-	                constraints["cxy_".concat(level, "_").concat(i, "_").concat(j)] = {
-	                    min: 1,
-	                    max: nodes.length - 1,
-	                };
-	                variables["vx_".concat(level, "_").concat(i)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = -1;
-	                variables["vx_".concat(level, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = 1;
-	                variables["vy_".concat(level, "_").concat(i, "_").concat(j)]["cxy_".concat(level, "_").concat(i, "_").concat(j)] = nodes.length;
-	            }
-	    });
-	    // Z variables, YZ constraints
-	    for (var level = 0; level < layout.length - 1; level++)
-	        for (var a = 0; a < layout[level].length; a++)
-	            for (var c = a + 1; c < layout[level].length; c++)
-	                for (var _i = 0, _a = graph.predecessors(layout[level][a]); _i < _a.length; _i++) {
-	                    var bn = _a[_i];
-	                    for (var _b = 0, _c = graph.predecessors(layout[level][c]); _b < _c.length; _b++) {
-	                        var dn = _c[_b];
-	                        if (bn === dn)
-	                            continue;
-	                        var b = layout[level + 1].indexOf(bn);
-	                        var d = layout[level + 1].indexOf(dn);
-	                        // Z^L_abcd: [boolean] do edges ab and cd cross
-	                        // Z^L_abcd >= 1 <=> Y^L_ac != Y^(L+1)_bd
-	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)] = {
-	                            weight: 1,
-	                        };
-	                        // 0 <= Y^L_ac - Y^(L+1)_bd + Z^L_abcd
-	                        constraints["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = {
-	                            min: 0,
-	                        };
-	                        variables["vy_".concat(level, "_").concat(a, "_").concat(c)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = 1;
-	                        variables["vy_".concat(level + 1, "_").concat(b, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = -1;
-	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_1")] = 1;
-	                        // 0 <= Y^(L+1)_bd - Y^L_ac + Z^L_abcd
-	                        constraints["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = {
-	                            min: 0,
-	                        };
-	                        variables["vy_".concat(level, "_").concat(a, "_").concat(c)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = -1;
-	                        variables["vy_".concat(level + 1, "_").concat(b, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = 1;
-	                        variables["vz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d)]["cyz_".concat(level, "_").concat(a, "_").concat(b, "_").concat(c, "_").concat(d, "_2")] = 1;
-	                    }
-	                }
-	    var ints = {};
-	    Object.keys(variables).forEach(function (key) { return ints[key] = true; });
-	    return {
-	        optimize: "weight",
-	        opType: "min",
-	        constraints: constraints,
-	        variables: variables,
-	        ints: ints,
-	        options: { timeout: 100 },
-	    };
 	}
 
 	/*****************************************************************************
@@ -25186,6 +25116,16 @@
 	        });
 	        div.show();
 	    }
+	    // testing
+	    addFactory("furniture");
+	    addFactory("glass");
+	    addFactory("processed_rubber");
+	    addFactory("building_materials");
+	    addFactory("buses");
+	    addFactory("bricks");
+	    addFactory("boards");
+	    addFactory("steel_slabs");
+	    addFactory("steel_plates");
 	});
 
 })();

@@ -32,3 +32,18 @@ export type Pos = {
     y: number;
 };
 export type Path = { points: Pos[] };
+
+export type Layout = string[][];
+
+export type Query = {
+    nodes: string[];
+    edges: { v: string, w: string }[];
+    layers: Layout;
+    timeout: number;
+    target: number;
+};
+
+export type Result = {
+    layout: Layout;
+    badness: number;
+};

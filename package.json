@@ -19,7 +19,6 @@
         "@types/node": "^20.4.2",
         "dagre": "^0.8.5",
         "graphlib": "^2.1.8",
-        "javascript-lp-solver": "^0.4.24",
         "jquery": "^3.7.0",
         "rollup": "^3.26.3",
         "tslib": "^2.6.0",
