@@ -148,16 +148,4 @@ $(() => {
 
         div.show();
     }
-
-
-    // testing
-    addFactory("furniture");
-    addFactory("glass");
-    addFactory("processed_rubber");
-    addFactory("building_materials");
-    addFactory("buses");
-    addFactory("bricks");
-    addFactory("boards");
-    addFactory("steel_slabs");
-    addFactory("steel_plates");
 });
