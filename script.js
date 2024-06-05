@@ -13240,27 +13240,27 @@
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	var solverUrl = (function () {
-	    var parts = document.location.href.split("/");
+	const solverUrl = (function () {
+	    const parts = document.location.href.split("/");
 	    parts[parts.length - 1] = "solver.js";
 	    return parts.join("/");
 	}());
-	var blobUrl = URL.createObjectURL(new Blob(["importScripts(\"".concat(solverUrl, "\"); onmessage = (m) => postMessage(Solver.foo(m.data));")], { type: "application/javascript" }));
+	const blobUrl = URL.createObjectURL(new Blob([`importScripts("${solverUrl}"); onmessage = (m) => postMessage(Solver.optimise(m.data));`], { type: "application/javascript" }));
 	function layoutGraph(graph, order, onFinished) {
 	    // assign level to each node
-	    order.reverse().forEach(function (node) {
-	        var suc = graph.successors(node) || [];
-	        graph.node(node).level = suc.length ? Math.max.apply(Math, suc.map(function (node) { return graph.node(node).level; })) + 1 : 0;
+	    order.reverse().forEach(node => {
+	        const suc = graph.successors(node) || [];
+	        graph.node(node).level = suc.length ? Math.max(...suc.map(node => graph.node(node).level)) + 1 : 0;
 	    });
 	    // create subdivision of g such that no edge spans two levels
-	    var helperGraph = new graphlib$1.Graph();
-	    graph.nodes().forEach(function (node) { return helperGraph.setNode(node, graph.node(node)); });
-	    graph.edges().forEach(function (edge) {
-	        var v = graph.node(edge.v);
-	        var w = graph.node(edge.w);
-	        var last = edge.w; // start at lower level
-	        for (var level = w.level + 1; level < v.level; level++) {
-	            var helper = "".concat(edge.v, "_").concat(edge.w, "_").concat(level);
+	    const helperGraph = new graphlib$1.Graph();
+	    graph.nodes().forEach(node => helperGraph.setNode(node, graph.node(node)));
+	    graph.edges().forEach(edge => {
+	        const v = graph.node(edge.v);
+	        const w = graph.node(edge.w);
+	        let last = edge.w; // start at lower level
+	        for (let level = w.level + 1; level < v.level; level++) {
+	            const helper = `${edge.v}_${edge.w}_${level}`;
 	            helperGraph.setNode(helper, { level: level, x: 0, y: 0 });
 	            helperGraph.setEdge(helper, last);
 	            last = helper;
@@ -13268,60 +13268,54 @@
 	        helperGraph.setEdge(edge.v, last);
 	    });
 	    // layout is string[level][idx]
-	    var height = Math.max.apply(Math, helperGraph.nodes().map(function (node) { return helperGraph.node(node).level; }));
-	    var layout = new Array(height + 1).fill(undefined).map(function (_) { return []; });
-	    helperGraph.nodes().forEach(function (node) { return layout[helperGraph.node(node).level].push(node); });
-	    var width = Math.max.apply(Math, layout.map(function (layer) { return layer.length; }));
-	    var timeout = 100000000000;
-	    var badness = Number.POSITIVE_INFINITY;
-	    // solve LP model
-	    var worker = new Worker(blobUrl);
-	    worker.onmessage = function (e) {
-	        var result = e.data;
-	        console.log("finished in ".concat(Date.now() - start, " ms"), result.badness);
+	    const height = Math.max(...helperGraph.nodes().map(node => helperGraph.node(node).level));
+	    let layout = new Array(height + 1).fill(undefined).map(_ => []);
+	    helperGraph.nodes().forEach(node => layout[helperGraph.node(node).level].push(node));
+	    const width = Math.max(...layout.map(layer => layer.length));
+	    let badness = Number.POSITIVE_INFINITY;
+	    let start;
+	    // set up worker
+	    const worker = new Worker(blobUrl);
+	    function runWorker() {
+	        start = Date.now();
+	        worker.postMessage({
+	            nodes: helperGraph.nodes(),
+	            edges: helperGraph.edges(),
+	            layers: layout,
+	            timeout: 1000,
+	            target: badness,
+	        });
+	    }
+	    worker.onmessage = e => {
+	        const result = e.data;
+	        console.log(`finished in ${Date.now() - start} ms`, result.badness);
 	        if (result.badness < badness) {
 	            badness = result.badness;
 	            layout = result.layout;
 	            // calculate node positions, centered in each layer
-	            layout.forEach(function (layer, level) { return layer.forEach(function (node, idx) {
+	            layout.forEach((layer, level) => layer.forEach((node, idx) => {
 	                helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
 	                helperGraph.node(node).y = 50 + (height - level) * 75;
-	            }); });
+	            }));
 	            // calculate edge shapes between nodes
-	            graph.edges().forEach(function (edge) {
-	                var v = graph.node(edge.v);
-	                var w = graph.node(edge.w);
-	                var points = [v];
-	                for (var level = v.level - 1; level > w.level; level--)
-	                    points.push(helperGraph.node("".concat(edge.v, "_").concat(edge.w, "_").concat(level)));
+	            graph.edges().forEach(edge => {
+	                const v = graph.node(edge.v);
+	                const w = graph.node(edge.w);
+	                const points = [v];
+	                for (let level = v.level - 1; level > w.level; level--)
+	                    points.push(helperGraph.node(`${edge.v}_${edge.w}_${level}`));
 	                points.push(w);
 	                graph.edge(edge).points = points;
 	            });
 	            // notify caller
 	            onFinished();
-	        }
-	        // rerun
-	        if (badness !== 0) {
-	            start = Date.now();
-	            timeout *= 10;
-	            worker.postMessage({
-	                nodes: helperGraph.nodes(),
-	                edges: helperGraph.edges(),
-	                layers: layout,
-	                timeout: timeout,
-	                target: badness,
-	            });
+	            // rerun
+	            if (badness > 0)
+	                runWorker();
 	        }
 	    };
-	    var start = Date.now();
-	    worker.postMessage({
-	        nodes: helperGraph.nodes(),
-	        edges: helperGraph.edges(),
-	        layers: layout,
-	        timeout: timeout,
-	        target: Number.POSITIVE_INFINITY,
-	    });
-	    return function () { return worker.terminate(); };
+	    runWorker();
+	    return () => worker.terminate();
 	}
 
 	/*****************************************************************************
@@ -13330,62 +13324,54 @@
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	function svg(clazz, x, y) {
-	    if (clazz === void 0) { clazz = ""; }
-	    if (x === void 0) { x = 0; }
-	    if (y === void 0) { y = 0; }
-	    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	function svg(clazz = "", x = 0, y = 0) {
+	    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	    svg.setAttribute("class", clazz);
-	    svg.setAttribute("x", "".concat(x));
-	    svg.setAttribute("y", "".concat(y));
+	    svg.setAttribute("x", `${x}`);
+	    svg.setAttribute("y", `${y}`);
 	    return svg;
 	}
-	function line(x1, y1, x2, y2, clazz) {
-	    if (clazz === void 0) { clazz = ""; }
-	    var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+	function line(x1, y1, x2, y2, clazz = "") {
+	    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
 	    line.setAttribute("class", clazz);
-	    line.setAttribute("x1", "".concat(x1));
-	    line.setAttribute("y1", "".concat(y1));
-	    line.setAttribute("x2", "".concat(x2));
-	    line.setAttribute("y2", "".concat(y2));
+	    line.setAttribute("x1", `${x1}`);
+	    line.setAttribute("y1", `${y1}`);
+	    line.setAttribute("x2", `${x2}`);
+	    line.setAttribute("y2", `${y2}`);
 	    return line;
 	}
-	function circle(cx, cy, r, clazz) {
-	    if (clazz === void 0) { clazz = ""; }
-	    var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+	function circle(cx, cy, r, clazz = "") {
+	    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
 	    circle.setAttribute("class", clazz);
-	    circle.setAttribute("cx", "".concat(cx));
-	    circle.setAttribute("cy", "".concat(cy));
-	    circle.setAttribute("r", "".concat(r));
+	    circle.setAttribute("cx", `${cx}`);
+	    circle.setAttribute("cy", `${cy}`);
+	    circle.setAttribute("r", `${r}`);
 	    return circle;
 	}
-	function rect(cx, cy, width, height, clazz, rx) {
-	    if (clazz === void 0) { clazz = ""; }
-	    if (rx === void 0) { rx = 0; }
-	    var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+	function rect(cx, cy, width, height, clazz = "", rx = 0) {
+	    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
 	    rect.setAttribute("class", clazz);
-	    rect.setAttribute("x", "".concat(cx - width / 2));
-	    rect.setAttribute("y", "".concat(cy - height / 2));
-	    rect.setAttribute("width", "".concat(width));
-	    rect.setAttribute("height", "".concat(height));
-	    rect.setAttribute("rx", "".concat(rx));
+	    rect.setAttribute("x", `${cx - width / 2}`);
+	    rect.setAttribute("y", `${cy - height / 2}`);
+	    rect.setAttribute("width", `${width}`);
+	    rect.setAttribute("height", `${height}`);
+	    rect.setAttribute("rx", `${rx}`);
 	    return rect;
 	}
 	function image(cx, cy, size, src) {
-	    var image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-	    image.setAttributeNS(null, "x", "".concat(cx - size / 2));
-	    image.setAttributeNS(null, "y", "".concat(cy - size / 2));
-	    image.setAttributeNS(null, "width", "".concat(size));
-	    image.setAttributeNS(null, "height", "".concat(size));
-	    image.setAttributeNS("http://www.w3.org/1999/xlink", "href", "images/".concat(src, ".png"));
+	    const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+	    image.setAttributeNS(null, "x", `${cx - size / 2}`);
+	    image.setAttributeNS(null, "y", `${cy - size / 2}`);
+	    image.setAttributeNS(null, "width", `${size}`);
+	    image.setAttributeNS(null, "height", `${size}`);
+	    image.setAttributeNS("http://www.w3.org/1999/xlink", "href", `images/${src}.png`);
 	    return image;
 	}
-	function text(cx, cy, content, clazz) {
-	    if (clazz === void 0) { clazz = ""; }
-	    var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+	function text(cx, cy, content, clazz = "") {
+	    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
 	    text.setAttribute("class", clazz);
-	    text.setAttribute("x", "".concat(cx));
-	    text.setAttribute("y", "".concat(cy));
+	    text.setAttribute("x", `${cx}`);
+	    text.setAttribute("y", `${cy}`);
 	    text.textContent = content;
 	    return text;
 	}
@@ -13419,8 +13405,8 @@
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	var Resource = /** @class */ (function () {
-	    function Resource(type, graph, root) {
+	class Resource {
+	    constructor(type, graph, root) {
 	        this.baseAmount = 0;
 	        this.type = type;
 	        this.graph = graph;
@@ -13440,49 +13426,48 @@
 	        this.svg.appendChild(this.rect);
 	        this.svg.appendChild(this.text);
 	    }
-	    Resource.prototype.destructor = function () {
+	    destructor() {
 	        this.svg.remove();
 	        this.graph.removeNode(this.type);
-	    };
-	    Resource.prototype.updateLayout = function () {
-	        var node = this.graph.node(this.type);
-	        this.svg.setAttribute("x", "".concat(node.x));
-	        this.svg.setAttribute("y", "".concat(node.y));
-	    };
-	    Resource.prototype.getBaseAmount = function () {
+	    }
+	    updateLayout() {
+	        const node = this.graph.node(this.type);
+	        this.svg.setAttribute("x", `${node.x}`);
+	        this.svg.setAttribute("y", `${node.y}`);
+	    }
+	    getBaseAmount() {
 	        return this.baseAmount;
-	    };
-	    Resource.prototype.setBaseAmount = function (amount) {
+	    }
+	    setBaseAmount(amount) {
 	        this.baseAmount = amount;
-	    };
-	    Resource.prototype.updateAmount = function (mode) {
-	        var amount = this.graph.node(this.type).amount;
-	        var text = this.getText(amount, mode);
+	    }
+	    updateAmount(mode) {
+	        const amount = this.graph.node(this.type).amount;
+	        const text = this.getText(amount, mode);
 	        this.text.textContent = text;
-	        var width = this.text.getComputedTextLength() + 10;
-	        this.text.setAttribute("x", "".concat(0));
-	        this.rect.setAttribute("x", "".concat(0 - width / 2));
-	        this.rect.setAttribute("width", "".concat(width));
-	    };
-	    Resource.prototype.getText = function (amount, mode) {
+	        const width = this.text.getComputedTextLength() + 10;
+	        this.text.setAttribute("x", `${0}`);
+	        this.rect.setAttribute("x", `${0 - width / 2}`);
+	        this.rect.setAttribute("width", `${width}`);
+	    }
+	    getText(amount, mode) {
 	        if (amount === 0)
 	            return "0";
 	        if (mode === 0)
 	            return String(amount);
-	        var t1 = mode + 1;
-	        var t2 = mode + 2;
-	        var a2 = amount % t1;
-	        var a1 = (amount - t2 * a2) / t1;
+	        const t1 = mode + 1;
+	        const t2 = mode + 2;
+	        const a2 = amount % t1;
+	        const a1 = (amount - t2 * a2) / t1;
 	        if (a1 < 0)
-	            return "".concat(amount, ": ").concat((amount - a2) / t1, "|0 +").concat(a2);
+	            return `${amount}: ${(amount - a2) / t1}|0 +${a2}`;
 	        else
-	            return "".concat(amount, ": ").concat(a1, "|").concat(a2);
-	    };
-	    return Resource;
-	}());
-	var Factory = /** @class */ (function () {
-	    function Factory(graph, root) {
-	        this.id = "f".concat(Factory.count++);
+	            return `${amount}: ${a1}|${a2}`;
+	    }
+	}
+	class Factory {
+	    constructor(graph, root) {
+	        this.id = `f${Factory.count++}`;
 	        this.graph = graph;
 	        this.graph.setNode(this.id, {
 	            type: "factory",
@@ -13502,77 +13487,75 @@
 	        this.power.appendChild(line(-5, 5, 5, -5));
 	        this.power.appendChild(line(-5, -5, 5, 5));
 	    }
-	    Factory.prototype.destructor = function () {
+	    destructor() {
 	        this.svg.remove();
 	        this.graph.removeNode(this.id);
-	    };
-	    Factory.prototype.getId = function () {
+	    }
+	    getId() {
 	        return this.id;
-	    };
-	    Factory.prototype.updateLayout = function () {
-	        var node = this.graph.node(this.id);
-	        this.svg.setAttribute("x", "".concat(node.x));
-	        this.svg.setAttribute("y", "".concat(node.y));
-	    };
-	    Factory.prototype.addInput = function (resource) {
+	    }
+	    updateLayout() {
+	        const node = this.graph.node(this.id);
+	        this.svg.setAttribute("x", `${node.x}`);
+	        this.svg.setAttribute("y", `${node.y}`);
+	    }
+	    addInput(resource) {
 	        this.graph.setEdge(resource, this.id, { points: [] });
-	    };
-	    Factory.prototype.removeInput = function (resource) {
+	    }
+	    removeInput(resource) {
 	        this.graph.removeEdge(resource, this.id);
-	    };
-	    Factory.prototype.addOutput = function (resource) {
+	    }
+	    addOutput(resource) {
 	        this.graph.setEdge(this.id, resource, { points: [] });
-	    };
-	    Factory.prototype.removeOutput = function (resource) {
+	    }
+	    removeOutput(resource) {
 	        this.graph.removeEdge(this.id, resource);
-	    };
-	    Factory.prototype.setNeedsPeople = function (needsPeople) {
+	    }
+	    setNeedsPeople(needsPeople) {
 	        this.people.setAttribute("class", needsPeople ? "" : "off");
-	    };
-	    Factory.prototype.setNeedsPower = function (needsPower) {
+	    }
+	    setNeedsPower(needsPower) {
 	        this.power.setAttribute("class", needsPower ? "" : "off");
-	    };
-	    Factory.count = 0;
-	    return Factory;
-	}());
-	var Model = /** @class */ (function () {
-	    function Model(root) {
+	    }
+	}
+	Factory.count = 0;
+	class Model {
+	    constructor(root) {
 	        this.factories = new Map();
 	        this.resources = new Map();
 	        this.order = undefined;
 	        this.mode = 0;
-	        this.terminateWorker = function () { };
+	        this.terminateWorker = () => { };
 	        this.graph = new graphlib$1.Graph();
 	        this.graph.setGraph({});
 	        this.root = root;
 	        root.appendChild(this.edges = svg());
 	    }
-	    Model.prototype.onResourceCreate = function (_resource) { };
-	    Model.prototype.onResourceDelete = function (_resource) { };
-	    Model.prototype.setMode = function (mode) {
-	        var _this = this;
+	    onResourceCreate(_resource) { }
+	    ;
+	    onResourceDelete(_resource) { }
+	    ;
+	    setMode(mode) {
 	        this.mode = mode;
-	        this.resources.forEach(function (resource) { return resource.updateAmount(_this.mode); });
-	    };
-	    Model.prototype.addFactory = function (desc) {
-	        var _this = this;
-	        var factory = new Factory(this.graph, this.root);
+	        this.resources.forEach(resource => resource.updateAmount(this.mode));
+	    }
+	    addFactory(desc) {
+	        const factory = new Factory(this.graph, this.root);
 	        this.factories.set(factory.getId(), factory);
 	        factory.setNeedsPeople(desc.needsPeople);
 	        factory.setNeedsPower(desc.needsPower);
-	        desc.inputs.forEach(function (resource) { return _this.addResource(factory, resource, "input", false); });
-	        desc.outputs.forEach(function (resource) { return _this.addResource(factory, resource, "output", false); });
+	        desc.inputs.forEach(resource => this.addResource(factory, resource, "input", false));
+	        desc.outputs.forEach(resource => this.addResource(factory, resource, "output", false));
 	        this.update();
 	        return factory;
-	    };
-	    Model.prototype.removeFactory = function (factory) {
+	    }
+	    removeFactory(factory) {
 	        factory.destructor();
 	        this.factories.delete(factory.getId());
 	        this.cleanup();
 	        this.update();
-	    };
-	    Model.prototype.addResource = function (factory, type, role, update) {
-	        if (update === void 0) { update = true; }
+	    }
+	    addResource(factory, type, role, update = true) {
 	        if (!this.resources.has(type)) {
 	            this.resources.set(type, new Resource(type, this.graph, this.root));
 	            this.onResourceCreate(type);
@@ -13587,10 +13570,9 @@
 	        }
 	        if (update)
 	            this.update();
-	    };
-	    Model.prototype.removeResource = function (factory, type, role, update) {
-	        if (update === void 0) { update = true; }
-	        var resource = this.resources.get(type);
+	    }
+	    removeResource(factory, type, role, update = true) {
+	        const resource = this.resources.get(type);
 	        if (!resource)
 	            return;
 	        switch (role) {
@@ -13604,81 +13586,77 @@
 	        this.cleanup(resource);
 	        if (update)
 	            this.update();
-	    };
-	    Model.prototype.setAmount = function (resource, amount) {
+	    }
+	    setAmount(resource, amount) {
 	        var _a;
 	        (_a = this.resources.get(resource)) === null || _a === void 0 ? void 0 : _a.setBaseAmount(amount);
 	        this.updateAmounts();
-	    };
-	    Model.prototype.updateAmounts = function () {
-	        var _this = this;
+	    }
+	    updateAmounts() {
 	        var _a;
-	        (_a = this.order) === null || _a === void 0 ? void 0 : _a.forEach(function (node) {
-	            var label = _this.graph.node(node);
-	            var preds = _this.graph.successors(node) || [];
-	            var amounts = preds.map(function (pre) { return _this.graph.node(pre).amount; });
+	        (_a = this.order) === null || _a === void 0 ? void 0 : _a.forEach(node => {
+	            const label = this.graph.node(node);
+	            const preds = this.graph.successors(node) || [];
+	            const amounts = preds.map(pre => this.graph.node(pre).amount);
 	            switch (label.type) {
 	                case "factory":
-	                    label.amount = Math.max.apply(Math, amounts);
+	                    label.amount = Math.max(...amounts);
 	                    break;
 	                case "resource":
-	                    var resource = _this.resources.get(node);
-	                    label.amount = resource.getBaseAmount() + amounts.reduce(function (acc, curr) { return acc + curr; }, 0);
-	                    resource.updateAmount(_this.mode);
+	                    const resource = this.resources.get(node);
+	                    label.amount = resource.getBaseAmount() + amounts.reduce((acc, curr) => acc + curr, 0);
+	                    resource.updateAmount(this.mode);
 	                    break;
 	            }
 	        });
-	    };
-	    Model.prototype.update = function () {
-	        var _this = this;
+	    }
+	    update() {
 	        this.terminateWorker();
 	        this.updateOrder();
 	        this.updateAmounts();
 	        if (this.order && this.order.length > 1) {
-	            this.terminateWorker = layoutGraph(this.graph, this.order, function () { return _this.applyLayout(); });
+	            this.terminateWorker = layoutGraph(this.graph, this.order, () => this.applyLayout());
 	        }
 	        else {
-	            this.graph.nodes().forEach(function (node) {
-	                var label = _this.graph.node(node);
+	            this.graph.nodes().forEach(node => {
+	                const label = this.graph.node(node);
 	                label.width = 50;
 	                label.height = 50;
 	            });
 	            dagre.layout(this.graph);
 	            this.applyLayout();
 	        }
-	    };
-	    Model.prototype.applyLayout = function () {
-	        var _this = this;
+	    }
+	    applyLayout() {
 	        // resize svg
-	        var max = function (fun) { return _this.graph.edges().reduce(function (acc, edge) { return Math.max(acc, (_this.graph.edge(edge).points || []).reduce(function (acc, point) { return Math.max(acc, fun(point)); }, 0)); }, 0); };
-	        this.root.style.width = String(max(function (pos) { return pos.x; }) + 50);
-	        this.root.style.height = String(max(function (pos) { return pos.y; }) + 50);
+	        const max = (fun) => this.graph.edges().reduce((acc, edge) => Math.max(acc, (this.graph.edge(edge).points || []).reduce((acc, point) => Math.max(acc, fun(point)), 0)), 0);
+	        this.root.style.width = String(max(pos => pos.x) + 50);
+	        this.root.style.height = String(max(pos => pos.y) + 50);
 	        // draw edges
 	        this.edges.innerHTML = "";
-	        this.graph.edges().forEach(function (edge) {
-	            var points = _this.graph.edge(edge).points || [];
-	            var last = points.pop();
+	        this.graph.edges().forEach(edge => {
+	            const points = this.graph.edge(edge).points || [];
+	            let last = points.pop();
 	            while (points.length > 0) {
-	                var next = points.pop();
-	                _this.edges.appendChild(line(last.x, last.y, next.x, next.y));
+	                const next = points.pop();
+	                this.edges.appendChild(line(last.x, last.y, next.x, next.y));
 	                last = next;
 	            }
 	        });
 	        // draw nodes
-	        this.resources.forEach(function (resource) { return resource.updateLayout(); });
-	        this.factories.forEach(function (factory) { return factory.updateLayout(); });
-	    };
-	    Model.prototype.cleanup = function (resource) {
-	        var _this = this;
-	        (resource ? [resource] : this.resources).forEach(function (resource) {
-	            if ((_this.graph.neighbors(resource.type) || []).length === 0) {
+	        this.resources.forEach(resource => resource.updateLayout());
+	        this.factories.forEach(factory => factory.updateLayout());
+	    }
+	    cleanup(resource) {
+	        (resource ? [resource] : this.resources).forEach(resource => {
+	            if ((this.graph.neighbors(resource.type) || []).length === 0) {
 	                resource.destructor();
-	                _this.resources.delete(resource.type);
-	                _this.onResourceDelete(resource.type);
+	                this.resources.delete(resource.type);
+	                this.onResourceDelete(resource.type);
 	            }
 	        });
-	    };
-	    Model.prototype.updateOrder = function () {
+	    }
+	    updateOrder() {
 	        if (this.graph.nodes().length === 0)
 	            this.order = [];
 	        else
@@ -13689,11 +13667,10 @@
 	                console.log("no topological order found", e);
 	                this.order = undefined;
 	            }
-	    };
-	    return Model;
-	}());
+	    }
+	}
 
-	var presets = {
+	const presets = {
 	    // MINING
 	    iron_ore: {
 	        inputs: [],
@@ -14228,7 +14205,7 @@
 	        needsPower: false,
 	    },
 	};
-	var groups = [
+	const groups = [
 	    // MINING
 	    [
 	        "iron_ore",
@@ -25039,76 +25016,64 @@
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	$(function () {
-	    var model = new Model(document.getElementById("canvas"));
-	    model.onResourceCreate = function (resource) {
-	        return $("#resources").append($("<div>").addClass("".concat(resource, " flex")).append($("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")), $("<div>", { class: "separator" }), createSpinnerDiv(resource, -5), createSpinnerDiv(resource, -1), $("<div>", { class: "number" }).text("0"), createSpinnerDiv(resource, +1), createSpinnerDiv(resource, +5)));
-	    };
-	    model.onResourceDelete = function (resource) { return $("#resources").find(".".concat(resource)).remove(); };
-	    $("#resource-select").append(groups.map(function (group) {
-	        return $("<div>", { class: "group" }).append(group.map(function (resource) {
-	            return $("<div>", { class: "icon" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource);
-	        }));
-	    })).on("mouseleave", function () { $(this).hide(); });
+	$(() => {
+	    const model = new Model(document.getElementById("canvas"));
+	    model.onResourceCreate = resource => $("#resources").append($("<div>").addClass(`${resource} flex`).append($("<div>", { class: "icon" }).css("background-image", `url("images/${resource}.png")`), $("<div>", { class: "separator" }), createSpinnerDiv(resource, -5), createSpinnerDiv(resource, -1), $("<div>", { class: "number" }).text("0"), createSpinnerDiv(resource, +1), createSpinnerDiv(resource, +5)));
+	    model.onResourceDelete = resource => $("#resources").find(`.${resource}`).remove();
+	    $("#resource-select").append(groups.map(group => $("<div>", { class: "group" }).append(group.map(resource => $("<div>", { class: "icon" }).css("background-image", `url("images/${resource}.png")`).data("resource", resource))))).on("mouseleave", function () { $(this).hide(); });
 	    $("#train-select").data("mode", 0).on("click", function () {
-	        var mode = ($(this).data("mode") + 1) % 6;
+	        const mode = ($(this).data("mode") + 1) % 6;
 	        $(this).data("mode", mode);
 	        if (mode)
-	            $(this).text("X: ".concat(mode + 1, "|").concat(mode + 2));
+	            $(this).text(`X: ${mode + 1}|${mode + 2}`);
 	        else
 	            $(this).text("X");
 	        model.setMode(mode);
 	    });
-	    $("#factory-add").addClass("add").on("click", function (event) { return selectResource(event, addFactory); });
+	    $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
 	    function createSpinnerDiv(resource, step) {
 	        return $("<div>", { class: "icon button spinner" }).on("click", function () {
-	            var el = $(this).parent().find(".number");
-	            var amount = Math.max((Number(el.text()) || 0) + step, 0);
+	            const el = $(this).parent().find(".number");
+	            const amount = Math.max((Number(el.text()) || 0) + step, 0);
 	            el.text(amount);
 	            model.setAmount(resource, amount);
-	        }).text("".concat(step > 0 ? "+" : "").concat(step));
+	        }).text(`${step > 0 ? "+" : ""}${step}`);
 	    }
 	    function createResourceDiv(factory, resource, role, updateModel) {
 	        if (updateModel)
 	            model.addResource(factory, resource, role);
-	        return $("<div>", { class: "icon toggle" }).css("background-image", "url(\"images/".concat(resource, ".png\")")).data("resource", resource).on("click", function () {
+	        return $("<div>", { class: "icon toggle" }).css("background-image", `url("images/${resource}.png")`).data("resource", resource).on("click", function () {
 	            $(this).remove();
 	            model.removeResource(factory, resource, role);
 	        });
 	    }
 	    function addFactory(resource) {
-	        var preset = presets[resource];
-	        var factory = model.addFactory(preset);
+	        const preset = presets[resource];
+	        const factory = model.addFactory(preset);
 	        $("<div>", {
 	            class: "factory box",
 	        }).appendTo($("#factories")).append($("<div>", { class: "input flex" }).append($("<div>", { class: "icon button plus" }).on("click", function (event) {
-	            var _this = this;
-	            selectResource(event, function (resource) {
-	                return $(_this).parents(".input").find(".resources").append(createResourceDiv(factory, resource, "input", true));
-	            });
-	        }), $("<div>", { class: "resources flex" }).append(preset.inputs.map(function (resource) { return createResourceDiv(factory, resource, "input", false); }))), $("<div>", { class: "separator" }), $("<div>", { class: "flex" }).append($("<div>", { class: "people icon toggle" }).css("background-image", "url(\"images/people.png\")").on("click", function () {
+	            selectResource(event, resource => $(this).parents(".input").find(".resources").append(createResourceDiv(factory, resource, "input", true)));
+	        }), $("<div>", { class: "resources flex" }).append(preset.inputs.map(resource => createResourceDiv(factory, resource, "input", false)))), $("<div>", { class: "separator" }), $("<div>", { class: "flex" }).append($("<div>", { class: "people icon toggle" }).css("background-image", `url("images/people.png")`).on("click", function () {
 	            $(this).toggleClass("off");
 	            factory.setNeedsPeople(!$(this).hasClass("off"));
 	        }), $("<div>", {
-	            class: "electricity icon toggle".concat(preset.needsPower ? "" : " off"),
-	        }).css("background-image", "url(\"images/electricity.png\")").on("click", function () {
+	            class: `electricity icon toggle${preset.needsPower ? "" : " off"}`,
+	        }).css("background-image", `url("images/electricity.png")`).on("click", function () {
 	            $(this).toggleClass("off");
 	            factory.setNeedsPower(!$(this).hasClass("off"));
-	        })), $("<div>", { class: "separator" }), $("<div>", { class: "output flex" }).append($("<div>", { class: "resources flex" }).append(preset.outputs.map(function (resource) { return createResourceDiv(factory, resource, "output", false); })), $("<div>", { class: "icon button plus" }).on("click", function (event) {
-	            var _this = this;
-	            selectResource(event, function (resource) {
-	                return $(_this).parents(".output").find(".resources").append(createResourceDiv(factory, resource, "output", true));
-	            });
+	        })), $("<div>", { class: "separator" }), $("<div>", { class: "output flex" }).append($("<div>", { class: "resources flex" }).append(preset.outputs.map(resource => createResourceDiv(factory, resource, "output", false))), $("<div>", { class: "icon button plus" }).on("click", function (event) {
+	            selectResource(event, resource => $(this).parents(".output").find(".resources").append(createResourceDiv(factory, resource, "output", true)));
 	        })));
 	    }
 	    function selectResource(event, callback) {
-	        var div = $("#resource-select");
-	        var w = div.outerWidth(true) || 0;
-	        var h = div.outerHeight(true) || 0;
-	        var x = Math.max(0, event.clientX - w / 2);
-	        var y = Math.max(0, event.clientY - h / 2);
-	        div.css("left", "".concat(x, "px"));
-	        div.css("top", "".concat(y, "px"));
+	        const div = $("#resource-select");
+	        const w = div.outerWidth(true) || 0;
+	        const h = div.outerHeight(true) || 0;
+	        const x = Math.max(0, event.clientX - w / 2);
+	        const y = Math.max(0, event.clientY - h / 2);
+	        div.css("left", `${x}px`);
+	        div.css("top", `${y}px`);
 	        div.find(".icon").off("click").on("click", function (event) {
 	            if (!event.shiftKey && !event.ctrlKey)
 	                div.hide();

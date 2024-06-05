@@ -15,7 +15,7 @@ const solverUrl = (function() {
     return parts.join("/");
 }());
 const blobUrl = URL.createObjectURL(new Blob(
-    [`importScripts("${solverUrl}"); onmessage = (m) => postMessage(Solver.foo(m.data));`],
+    [`importScripts("${solverUrl}"); onmessage = (m) => postMessage(Solver.optimise(m.data));`],
     { type: "application/javascript" },
 ));
 
@@ -51,11 +51,22 @@ export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished
     helperGraph.nodes().forEach(node => layout[helperGraph.node(node).level].push(node));
     const width = Math.max(...layout.map(layer => layer.length));
 
-    let timeout = 100000000000;
     let badness = Number.POSITIVE_INFINITY;
+    let start: number;
 
-    // solve LP model
+    // set up worker
     const worker = new Worker(blobUrl);
+    function runWorker() {
+        start = Date.now();
+        const msg: Query = {
+            nodes: helperGraph.nodes(),
+            edges: helperGraph.edges(),
+            layers: layout,
+            timeout: 1000,
+            target: badness,
+        };
+        worker.postMessage(msg);
+    }
     worker.onmessage = e => {
         const result = e.data as Result;
         console.log(`finished in ${Date.now() - start} ms`, result.badness);
@@ -85,28 +96,13 @@ export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished
 
             // notify caller
             onFinished();
-        }
 
-        // rerun
-        if (badness !== 0) {
-            start = Date.now();
-            timeout *= 10;
-            worker.postMessage({
-                nodes: helperGraph.nodes(),
-                edges: helperGraph.edges(),
-                layers: layout,
-                timeout: timeout,
-                target: badness,
-            } as Query);
+            // rerun
+            if (badness > 0)
+                runWorker();
         }
     }
-    let start = Date.now();
-    worker.postMessage({
-        nodes: helperGraph.nodes(),
-        edges: helperGraph.edges(),
-        layers: layout,
-        timeout: timeout,
-        target: Number.POSITIVE_INFINITY,
-    } as Query);
+    runWorker();
+
     return () => worker.terminate();
 }

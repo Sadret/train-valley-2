@@ -8328,59 +8328,110 @@ var Solver = (function (exports) {
 	 * The Train Valley 2 Resource Flow Visualiser is licensed
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
-	function foo(_a) {
-	    var nodes = _a.nodes, edges = _a.edges, layers = _a.layers, timeout = _a.timeout, target = _a.target;
-	    var graph = new graphlib.Graph();
-	    nodes.forEach(function (node) { return graph.setNode(node); });
-	    edges.forEach(function (edge) { return graph.setEdge(edge.v, edge.w); });
-	    var start = Date.now();
-	    var result = {
-	        layout: layers,
+	function optimise({ nodes, edges, layers, timeout }) {
+	    const graph = new graphlib.Graph();
+	    nodes.forEach(node => graph.setNode(node));
+	    edges.forEach(edge => graph.setEdge(edge.v, edge.w));
+	    const start = Date.now();
+	    const original = copyLayout(layers);
+	    const target = getBadness(graph, layers);
+	    // do random runs until improvement is found or time runs out
+	    while (target > 0 && Date.now() - start < timeout) {
+	        // pick a random layer and shuffle it
+	        const pivot = Math.floor(Math.random() * layers.length);
+	        shuffle(layers[pivot]);
+	        // iterate down
+	        for (let upper = pivot, lower = upper + 1; upper < layers.length - 1; upper++, lower++)
+	            doIteration(graph, layers, upper, lower, lower);
+	        // iterate up
+	        for (let lower = pivot, upper = lower - 1; lower > 0; lower--, upper--)
+	            doIteration(graph, layers, upper, lower, upper);
+	        // calculate badness
+	        const badness = getBadness(graph, layers);
+	        // return if better badness than previous best
+	        if (badness < target)
+	            return {
+	                layout: layers,
+	                badness: badness,
+	            };
+	    }
+	    return {
+	        layout: original,
+	        badness: target,
+	    };
+	}
+	function doIteration(graph, layers, upper, lower, working) {
+	    const best = {
+	        perm: layers[working],
 	        badness: Number.POSITIVE_INFINITY,
 	    };
-	    while (Date.now() - start < timeout && result.badness >= target) {
-	        layers.forEach(shuffle);
-	        var badness = getBadness(graph, layers, result.badness);
-	        if (badness < result.badness) {
-	            result.layout = layers.map(function (layer) { return layer.map(function (node) { return node; }); });
-	            result.badness = badness;
+	    // shuffle the working level (to randomise equally good permutations)
+	    shuffle(layers[working]);
+	    // try out all permutations of the working level
+	    for (let _ of permutations(layers[working])) {
+	        // calculate badness of perm
+	        const badness = getTwoLayerBadness(graph, layers[upper], layers[lower], best.badness);
+	        // save if better badness than previous best
+	        if (badness < best.badness) {
+	            best.perm = copy(layers[working]);
+	            best.badness = badness;
 	        }
 	    }
-	    return result;
+	    // restore the best permutation found
+	    layers[working] = best.perm;
+	}
+	function copy(a) {
+	    return a.map(x => x);
+	}
+	function copyLayout(layout) {
+	    return layout.map(copy);
 	}
 	function shuffle(a) {
-	    var n = a.length;
-	    for (var i = 0; i < n - 1; i++) {
-	        var j = Math.floor(Math.random() * (n - i));
+	    const n = a.length;
+	    for (let i = 0; i < n - 1; i++) {
+	        const j = Math.floor(Math.random() * (n - i));
 	        if (i === j)
 	            continue;
-	        var temp = a[i];
+	        const temp = a[i];
 	        a[i] = a[j];
 	        a[j] = temp;
 	    }
+	    return a;
 	}
-	function getBadness(g, layout, max, level) {
-	    if (level === void 0) { level = 0; }
+	function* permutations(arr, start = 0) {
+	    if (start === arr.length - 1)
+	        yield arr;
+	    else {
+	        for (let i = start; i < arr.length; i++) {
+	            // Swap elements at indices start and i
+	            [arr[start], arr[i]] = [arr[i], arr[start]];
+	            yield* permutations(arr, start + 1);
+	            // Swap elements back to restore original order
+	            [arr[start], arr[i]] = [arr[i], arr[start]];
+	        }
+	    }
+	}
+	function getBadness(g, layout, max = Number.POSITIVE_INFINITY, level = 0) {
 	    if (level + 1 === layout.length)
 	        return 0;
-	    var badness = 0;
-	    for (var i = 0; i < layout[level].length; i++)
-	        for (var j = i + 1; j < layout[level].length; j++)
-	            for (var _i = 0, _a = g.predecessors(layout[level][i]) || []; _i < _a.length; _i++) {
-	                var iPre = _a[_i];
-	                for (var _b = 0, _c = g.predecessors(layout[level][j]) || []; _b < _c.length; _b++) {
-	                    var jPre = _c[_b];
-	                    if (layout[level + 1].indexOf(iPre) > layout[level + 1].indexOf(jPre)) {
+	    const badness = getTwoLayerBadness(g, layout[level], layout[level + 1], max);
+	    return badness + getBadness(g, layout, max - badness, level + 1);
+	}
+	function getTwoLayerBadness(g, upper, lower, max) {
+	    let badness = 0;
+	    for (let i = 0; i < upper.length; i++)
+	        for (let j = i + 1; j < upper.length; j++)
+	            for (let iPre of g.predecessors(upper[i]) || [])
+	                for (let jPre of g.predecessors(upper[j]) || [])
+	                    if (lower.indexOf(iPre) > lower.indexOf(jPre)) {
 	                        badness++;
 	                        if (badness > max)
 	                            return Number.POSITIVE_INFINITY;
 	                    }
-	                }
-	            }
-	    return badness + getBadness(g, layout, max - badness, level + 1);
+	    return badness;
 	}
 
-	exports.foo = foo;
+	exports.optimise = optimise;
 
 	return exports;
 
