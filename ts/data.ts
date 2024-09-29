@@ -112,7 +112,17 @@ export type Resource =
     "medical_kits" |
     "chemical_suit" |
     "electric_motors" |
-    "robots";
+    "robots" |
+
+    // PATENT PENDING
+    "chewing_gum" |
+    "duct_tape" |
+    "hot_drink" |
+    "magnets" |
+    "mirrors" |
+    "paper_clips" |
+    "player_log" |
+    "soup";
 
 export type FactoryDesc = {
     inputs: Resource[];
@@ -665,6 +675,56 @@ export const presets: { [K in Resource]: FactoryDesc } = {
         needsPeople: true,
         needsPower: false,
     },
+
+    // PATENT PENDING
+    chewing_gum: {
+        inputs: [],
+        outputs: ["chewing_gum"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    duct_tape: {
+        inputs: [],
+        outputs: ["duct_tape"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    hot_drink: {
+        inputs: [],
+        outputs: ["hot_drink"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    magnets: {
+        inputs: [],
+        outputs: ["magnets"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    mirrors: {
+        inputs: [],
+        outputs: ["mirrors"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    paper_clips: {
+        inputs: [],
+        outputs: ["paper_clips"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    player_log: {
+        inputs: [],
+        outputs: ["player_log"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    soup: {
+        inputs: [],
+        outputs: ["soup"],
+        needsPeople: true,
+        needsPower: false,
+    },
 };
 
 export const groups: Resource[][] = [
@@ -797,5 +857,17 @@ export const groups: Resource[][] = [
         "chemical_suit",
         "electric_motors",
         "robots",
+    ],
+
+    // PATENT PENDING
+    [
+        "chewing_gum",
+        "duct_tape",
+        "hot_drink",
+        "magnets",
+        "mirrors",
+        "paper_clips",
+        "player_log",
+        "soup",
     ],
 ];

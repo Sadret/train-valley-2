@@ -58,14 +58,13 @@ export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished
     const worker = new Worker(blobUrl);
     function runWorker() {
         start = Date.now();
-        const msg: Query = {
+        worker.postMessage({
             nodes: helperGraph.nodes(),
             edges: helperGraph.edges(),
             layers: layout,
             timeout: 1000,
             target: badness,
-        };
-        worker.postMessage(msg);
+        } satisfies Query);
     }
     worker.onmessage = e => {
         const result = e.data as Result;
