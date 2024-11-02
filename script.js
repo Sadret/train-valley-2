@@ -14217,6 +14217,12 @@
 	        needsPeople: true,
 	        needsPower: false,
 	    },
+	    garland: {
+	        inputs: [],
+	        outputs: ["garland"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
 	    hot_drink: {
 	        inputs: [],
 	        outputs: ["hot_drink"],
@@ -14379,6 +14385,7 @@
 	    [
 	        "chewing_gum",
 	        "duct_tape",
+	        "garland",
 	        "hot_drink",
 	        "magnets",
 	        "mirrors",

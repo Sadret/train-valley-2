@@ -117,6 +117,7 @@ export type Resource =
     // PATENT PENDING
     "chewing_gum" |
     "duct_tape" |
+    "garland" |
     "hot_drink" |
     "magnets" |
     "mirrors" |
@@ -689,6 +690,12 @@ export const presets: { [K in Resource]: FactoryDesc } = {
         needsPeople: true,
         needsPower: false,
     },
+    garland: {
+        inputs: [],
+        outputs: ["garland"],
+        needsPeople: true,
+        needsPower: false,
+    },
     hot_drink: {
         inputs: [],
         outputs: ["hot_drink"],
@@ -863,6 +870,7 @@ export const groups: Resource[][] = [
     [
         "chewing_gum",
         "duct_tape",
+        "garland",
         "hot_drink",
         "magnets",
         "mirrors",
