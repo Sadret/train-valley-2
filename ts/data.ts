@@ -120,6 +120,7 @@ export type Resource =
     "garland" |
     "hot_drink" |
     "magnets" |
+    "mecha_cow" |
     "mirrors" |
     "paper_clips" |
     "player_log" |
@@ -708,6 +709,12 @@ export const presets: { [K in Resource]: FactoryDesc } = {
         needsPeople: true,
         needsPower: false,
     },
+    mecha_cow: {
+        inputs: [],
+        outputs: ["mecha_cow"],
+        needsPeople: true,
+        needsPower: false,
+    },
     mirrors: {
         inputs: [],
         outputs: ["mirrors"],
@@ -873,6 +880,7 @@ export const groups: Resource[][] = [
         "garland",
         "hot_drink",
         "magnets",
+        "mecha_cow",
         "mirrors",
         "paper_clips",
         "player_log",

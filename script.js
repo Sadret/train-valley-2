@@ -14235,6 +14235,12 @@
 	        needsPeople: true,
 	        needsPower: false,
 	    },
+	    mecha_cow: {
+	        inputs: [],
+	        outputs: ["mecha_cow"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
 	    mirrors: {
 	        inputs: [],
 	        outputs: ["mirrors"],
@@ -14388,6 +14394,7 @@
 	        "garland",
 	        "hot_drink",
 	        "magnets",
+	        "mecha_cow",
 	        "mirrors",
 	        "paper_clips",
 	        "player_log",
