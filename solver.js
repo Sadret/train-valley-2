@@ -7109,1179 +7109,1332 @@ var Solver = (function (exports) {
 
 	/* global window */
 
-	var lodash;
+	var lodash_1;
+	var hasRequiredLodash;
 
-	if (typeof commonjsRequire === "function") {
-	  try {
-	    lodash = {
-	      clone: requireClone(),
-	      constant: requireConstant(),
-	      each: requireEach(),
-	      filter: requireFilter(),
-	      has:  requireHas(),
-	      isArray: requireIsArray(),
-	      isEmpty: requireIsEmpty(),
-	      isFunction: requireIsFunction(),
-	      isUndefined: requireIsUndefined(),
-	      keys: requireKeys(),
-	      map: requireMap(),
-	      reduce: requireReduce(),
-	      size: requireSize(),
-	      transform: requireTransform(),
-	      union: requireUnion(),
-	      values: requireValues()
-	    };
-	  } catch (e) {
-	    // continue regardless of error
-	  }
+	function requireLodash () {
+		if (hasRequiredLodash) return lodash_1;
+		hasRequiredLodash = 1;
+		var lodash;
+
+		if (typeof commonjsRequire === "function") {
+		  try {
+		    lodash = {
+		      clone: requireClone(),
+		      constant: requireConstant(),
+		      each: requireEach(),
+		      filter: requireFilter(),
+		      has:  requireHas(),
+		      isArray: requireIsArray(),
+		      isEmpty: requireIsEmpty(),
+		      isFunction: requireIsFunction(),
+		      isUndefined: requireIsUndefined(),
+		      keys: requireKeys(),
+		      map: requireMap(),
+		      reduce: requireReduce(),
+		      size: requireSize(),
+		      transform: requireTransform(),
+		      union: requireUnion(),
+		      values: requireValues()
+		    };
+		  } catch (e) {
+		    // continue regardless of error
+		  }
+		}
+
+		if (!lodash) {
+		  lodash = window._;
+		}
+
+		lodash_1 = lodash;
+		return lodash_1;
 	}
 
-	if (!lodash) {
-	  lodash = window._;
+	var graph;
+	var hasRequiredGraph;
+
+	function requireGraph () {
+		if (hasRequiredGraph) return graph;
+		hasRequiredGraph = 1;
+
+		var _ = requireLodash();
+
+		graph = Graph;
+
+		var DEFAULT_EDGE_NAME = "\x00";
+		var GRAPH_NODE = "\x00";
+		var EDGE_KEY_DELIM = "\x01";
+
+		// Implementation notes:
+		//
+		//  * Node id query functions should return string ids for the nodes
+		//  * Edge id query functions should return an "edgeObj", edge object, that is
+		//    composed of enough information to uniquely identify an edge: {v, w, name}.
+		//  * Internally we use an "edgeId", a stringified form of the edgeObj, to
+		//    reference edges. This is because we need a performant way to look these
+		//    edges up and, object properties, which have string keys, are the closest
+		//    we're going to get to a performant hashtable in JavaScript.
+
+		function Graph(opts) {
+		  this._isDirected = _.has(opts, "directed") ? opts.directed : true;
+		  this._isMultigraph = _.has(opts, "multigraph") ? opts.multigraph : false;
+		  this._isCompound = _.has(opts, "compound") ? opts.compound : false;
+
+		  // Label for the graph itself
+		  this._label = undefined;
+
+		  // Defaults to be set when creating a new node
+		  this._defaultNodeLabelFn = _.constant(undefined);
+
+		  // Defaults to be set when creating a new edge
+		  this._defaultEdgeLabelFn = _.constant(undefined);
+
+		  // v -> label
+		  this._nodes = {};
+
+		  if (this._isCompound) {
+		    // v -> parent
+		    this._parent = {};
+
+		    // v -> children
+		    this._children = {};
+		    this._children[GRAPH_NODE] = {};
+		  }
+
+		  // v -> edgeObj
+		  this._in = {};
+
+		  // u -> v -> Number
+		  this._preds = {};
+
+		  // v -> edgeObj
+		  this._out = {};
+
+		  // v -> w -> Number
+		  this._sucs = {};
+
+		  // e -> edgeObj
+		  this._edgeObjs = {};
+
+		  // e -> label
+		  this._edgeLabels = {};
+		}
+
+		/* Number of nodes in the graph. Should only be changed by the implementation. */
+		Graph.prototype._nodeCount = 0;
+
+		/* Number of edges in the graph. Should only be changed by the implementation. */
+		Graph.prototype._edgeCount = 0;
+
+
+		/* === Graph functions ========= */
+
+		Graph.prototype.isDirected = function() {
+		  return this._isDirected;
+		};
+
+		Graph.prototype.isMultigraph = function() {
+		  return this._isMultigraph;
+		};
+
+		Graph.prototype.isCompound = function() {
+		  return this._isCompound;
+		};
+
+		Graph.prototype.setGraph = function(label) {
+		  this._label = label;
+		  return this;
+		};
+
+		Graph.prototype.graph = function() {
+		  return this._label;
+		};
+
+
+		/* === Node functions ========== */
+
+		Graph.prototype.setDefaultNodeLabel = function(newDefault) {
+		  if (!_.isFunction(newDefault)) {
+		    newDefault = _.constant(newDefault);
+		  }
+		  this._defaultNodeLabelFn = newDefault;
+		  return this;
+		};
+
+		Graph.prototype.nodeCount = function() {
+		  return this._nodeCount;
+		};
+
+		Graph.prototype.nodes = function() {
+		  return _.keys(this._nodes);
+		};
+
+		Graph.prototype.sources = function() {
+		  var self = this;
+		  return _.filter(this.nodes(), function(v) {
+		    return _.isEmpty(self._in[v]);
+		  });
+		};
+
+		Graph.prototype.sinks = function() {
+		  var self = this;
+		  return _.filter(this.nodes(), function(v) {
+		    return _.isEmpty(self._out[v]);
+		  });
+		};
+
+		Graph.prototype.setNodes = function(vs, value) {
+		  var args = arguments;
+		  var self = this;
+		  _.each(vs, function(v) {
+		    if (args.length > 1) {
+		      self.setNode(v, value);
+		    } else {
+		      self.setNode(v);
+		    }
+		  });
+		  return this;
+		};
+
+		Graph.prototype.setNode = function(v, value) {
+		  if (_.has(this._nodes, v)) {
+		    if (arguments.length > 1) {
+		      this._nodes[v] = value;
+		    }
+		    return this;
+		  }
+
+		  this._nodes[v] = arguments.length > 1 ? value : this._defaultNodeLabelFn(v);
+		  if (this._isCompound) {
+		    this._parent[v] = GRAPH_NODE;
+		    this._children[v] = {};
+		    this._children[GRAPH_NODE][v] = true;
+		  }
+		  this._in[v] = {};
+		  this._preds[v] = {};
+		  this._out[v] = {};
+		  this._sucs[v] = {};
+		  ++this._nodeCount;
+		  return this;
+		};
+
+		Graph.prototype.node = function(v) {
+		  return this._nodes[v];
+		};
+
+		Graph.prototype.hasNode = function(v) {
+		  return _.has(this._nodes, v);
+		};
+
+		Graph.prototype.removeNode =  function(v) {
+		  var self = this;
+		  if (_.has(this._nodes, v)) {
+		    var removeEdge = function(e) { self.removeEdge(self._edgeObjs[e]); };
+		    delete this._nodes[v];
+		    if (this._isCompound) {
+		      this._removeFromParentsChildList(v);
+		      delete this._parent[v];
+		      _.each(this.children(v), function(child) {
+		        self.setParent(child);
+		      });
+		      delete this._children[v];
+		    }
+		    _.each(_.keys(this._in[v]), removeEdge);
+		    delete this._in[v];
+		    delete this._preds[v];
+		    _.each(_.keys(this._out[v]), removeEdge);
+		    delete this._out[v];
+		    delete this._sucs[v];
+		    --this._nodeCount;
+		  }
+		  return this;
+		};
+
+		Graph.prototype.setParent = function(v, parent) {
+		  if (!this._isCompound) {
+		    throw new Error("Cannot set parent in a non-compound graph");
+		  }
+
+		  if (_.isUndefined(parent)) {
+		    parent = GRAPH_NODE;
+		  } else {
+		    // Coerce parent to string
+		    parent += "";
+		    for (var ancestor = parent;
+		      !_.isUndefined(ancestor);
+		      ancestor = this.parent(ancestor)) {
+		      if (ancestor === v) {
+		        throw new Error("Setting " + parent+ " as parent of " + v +
+		                        " would create a cycle");
+		      }
+		    }
+
+		    this.setNode(parent);
+		  }
+
+		  this.setNode(v);
+		  this._removeFromParentsChildList(v);
+		  this._parent[v] = parent;
+		  this._children[parent][v] = true;
+		  return this;
+		};
+
+		Graph.prototype._removeFromParentsChildList = function(v) {
+		  delete this._children[this._parent[v]][v];
+		};
+
+		Graph.prototype.parent = function(v) {
+		  if (this._isCompound) {
+		    var parent = this._parent[v];
+		    if (parent !== GRAPH_NODE) {
+		      return parent;
+		    }
+		  }
+		};
+
+		Graph.prototype.children = function(v) {
+		  if (_.isUndefined(v)) {
+		    v = GRAPH_NODE;
+		  }
+
+		  if (this._isCompound) {
+		    var children = this._children[v];
+		    if (children) {
+		      return _.keys(children);
+		    }
+		  } else if (v === GRAPH_NODE) {
+		    return this.nodes();
+		  } else if (this.hasNode(v)) {
+		    return [];
+		  }
+		};
+
+		Graph.prototype.predecessors = function(v) {
+		  var predsV = this._preds[v];
+		  if (predsV) {
+		    return _.keys(predsV);
+		  }
+		};
+
+		Graph.prototype.successors = function(v) {
+		  var sucsV = this._sucs[v];
+		  if (sucsV) {
+		    return _.keys(sucsV);
+		  }
+		};
+
+		Graph.prototype.neighbors = function(v) {
+		  var preds = this.predecessors(v);
+		  if (preds) {
+		    return _.union(preds, this.successors(v));
+		  }
+		};
+
+		Graph.prototype.isLeaf = function (v) {
+		  var neighbors;
+		  if (this.isDirected()) {
+		    neighbors = this.successors(v);
+		  } else {
+		    neighbors = this.neighbors(v);
+		  }
+		  return neighbors.length === 0;
+		};
+
+		Graph.prototype.filterNodes = function(filter) {
+		  var copy = new this.constructor({
+		    directed: this._isDirected,
+		    multigraph: this._isMultigraph,
+		    compound: this._isCompound
+		  });
+
+		  copy.setGraph(this.graph());
+
+		  var self = this;
+		  _.each(this._nodes, function(value, v) {
+		    if (filter(v)) {
+		      copy.setNode(v, value);
+		    }
+		  });
+
+		  _.each(this._edgeObjs, function(e) {
+		    if (copy.hasNode(e.v) && copy.hasNode(e.w)) {
+		      copy.setEdge(e, self.edge(e));
+		    }
+		  });
+
+		  var parents = {};
+		  function findParent(v) {
+		    var parent = self.parent(v);
+		    if (parent === undefined || copy.hasNode(parent)) {
+		      parents[v] = parent;
+		      return parent;
+		    } else if (parent in parents) {
+		      return parents[parent];
+		    } else {
+		      return findParent(parent);
+		    }
+		  }
+
+		  if (this._isCompound) {
+		    _.each(copy.nodes(), function(v) {
+		      copy.setParent(v, findParent(v));
+		    });
+		  }
+
+		  return copy;
+		};
+
+		/* === Edge functions ========== */
+
+		Graph.prototype.setDefaultEdgeLabel = function(newDefault) {
+		  if (!_.isFunction(newDefault)) {
+		    newDefault = _.constant(newDefault);
+		  }
+		  this._defaultEdgeLabelFn = newDefault;
+		  return this;
+		};
+
+		Graph.prototype.edgeCount = function() {
+		  return this._edgeCount;
+		};
+
+		Graph.prototype.edges = function() {
+		  return _.values(this._edgeObjs);
+		};
+
+		Graph.prototype.setPath = function(vs, value) {
+		  var self = this;
+		  var args = arguments;
+		  _.reduce(vs, function(v, w) {
+		    if (args.length > 1) {
+		      self.setEdge(v, w, value);
+		    } else {
+		      self.setEdge(v, w);
+		    }
+		    return w;
+		  });
+		  return this;
+		};
+
+		/*
+		 * setEdge(v, w, [value, [name]])
+		 * setEdge({ v, w, [name] }, [value])
+		 */
+		Graph.prototype.setEdge = function() {
+		  var v, w, name, value;
+		  var valueSpecified = false;
+		  var arg0 = arguments[0];
+
+		  if (typeof arg0 === "object" && arg0 !== null && "v" in arg0) {
+		    v = arg0.v;
+		    w = arg0.w;
+		    name = arg0.name;
+		    if (arguments.length === 2) {
+		      value = arguments[1];
+		      valueSpecified = true;
+		    }
+		  } else {
+		    v = arg0;
+		    w = arguments[1];
+		    name = arguments[3];
+		    if (arguments.length > 2) {
+		      value = arguments[2];
+		      valueSpecified = true;
+		    }
+		  }
+
+		  v = "" + v;
+		  w = "" + w;
+		  if (!_.isUndefined(name)) {
+		    name = "" + name;
+		  }
+
+		  var e = edgeArgsToId(this._isDirected, v, w, name);
+		  if (_.has(this._edgeLabels, e)) {
+		    if (valueSpecified) {
+		      this._edgeLabels[e] = value;
+		    }
+		    return this;
+		  }
+
+		  if (!_.isUndefined(name) && !this._isMultigraph) {
+		    throw new Error("Cannot set a named edge when isMultigraph = false");
+		  }
+
+		  // It didn't exist, so we need to create it.
+		  // First ensure the nodes exist.
+		  this.setNode(v);
+		  this.setNode(w);
+
+		  this._edgeLabels[e] = valueSpecified ? value : this._defaultEdgeLabelFn(v, w, name);
+
+		  var edgeObj = edgeArgsToObj(this._isDirected, v, w, name);
+		  // Ensure we add undirected edges in a consistent way.
+		  v = edgeObj.v;
+		  w = edgeObj.w;
+
+		  Object.freeze(edgeObj);
+		  this._edgeObjs[e] = edgeObj;
+		  incrementOrInitEntry(this._preds[w], v);
+		  incrementOrInitEntry(this._sucs[v], w);
+		  this._in[w][e] = edgeObj;
+		  this._out[v][e] = edgeObj;
+		  this._edgeCount++;
+		  return this;
+		};
+
+		Graph.prototype.edge = function(v, w, name) {
+		  var e = (arguments.length === 1
+		    ? edgeObjToId(this._isDirected, arguments[0])
+		    : edgeArgsToId(this._isDirected, v, w, name));
+		  return this._edgeLabels[e];
+		};
+
+		Graph.prototype.hasEdge = function(v, w, name) {
+		  var e = (arguments.length === 1
+		    ? edgeObjToId(this._isDirected, arguments[0])
+		    : edgeArgsToId(this._isDirected, v, w, name));
+		  return _.has(this._edgeLabels, e);
+		};
+
+		Graph.prototype.removeEdge = function(v, w, name) {
+		  var e = (arguments.length === 1
+		    ? edgeObjToId(this._isDirected, arguments[0])
+		    : edgeArgsToId(this._isDirected, v, w, name));
+		  var edge = this._edgeObjs[e];
+		  if (edge) {
+		    v = edge.v;
+		    w = edge.w;
+		    delete this._edgeLabels[e];
+		    delete this._edgeObjs[e];
+		    decrementOrRemoveEntry(this._preds[w], v);
+		    decrementOrRemoveEntry(this._sucs[v], w);
+		    delete this._in[w][e];
+		    delete this._out[v][e];
+		    this._edgeCount--;
+		  }
+		  return this;
+		};
+
+		Graph.prototype.inEdges = function(v, u) {
+		  var inV = this._in[v];
+		  if (inV) {
+		    var edges = _.values(inV);
+		    if (!u) {
+		      return edges;
+		    }
+		    return _.filter(edges, function(edge) { return edge.v === u; });
+		  }
+		};
+
+		Graph.prototype.outEdges = function(v, w) {
+		  var outV = this._out[v];
+		  if (outV) {
+		    var edges = _.values(outV);
+		    if (!w) {
+		      return edges;
+		    }
+		    return _.filter(edges, function(edge) { return edge.w === w; });
+		  }
+		};
+
+		Graph.prototype.nodeEdges = function(v, w) {
+		  var inEdges = this.inEdges(v, w);
+		  if (inEdges) {
+		    return inEdges.concat(this.outEdges(v, w));
+		  }
+		};
+
+		function incrementOrInitEntry(map, k) {
+		  if (map[k]) {
+		    map[k]++;
+		  } else {
+		    map[k] = 1;
+		  }
+		}
+
+		function decrementOrRemoveEntry(map, k) {
+		  if (!--map[k]) { delete map[k]; }
+		}
+
+		function edgeArgsToId(isDirected, v_, w_, name) {
+		  var v = "" + v_;
+		  var w = "" + w_;
+		  if (!isDirected && v > w) {
+		    var tmp = v;
+		    v = w;
+		    w = tmp;
+		  }
+		  return v + EDGE_KEY_DELIM + w + EDGE_KEY_DELIM +
+		             (_.isUndefined(name) ? DEFAULT_EDGE_NAME : name);
+		}
+
+		function edgeArgsToObj(isDirected, v_, w_, name) {
+		  var v = "" + v_;
+		  var w = "" + w_;
+		  if (!isDirected && v > w) {
+		    var tmp = v;
+		    v = w;
+		    w = tmp;
+		  }
+		  var edgeObj =  { v: v, w: w };
+		  if (name) {
+		    edgeObj.name = name;
+		  }
+		  return edgeObj;
+		}
+
+		function edgeObjToId(isDirected, edgeObj) {
+		  return edgeArgsToId(isDirected, edgeObj.v, edgeObj.w, edgeObj.name);
+		}
+		return graph;
 	}
 
-	var lodash_1 = lodash;
+	var version;
+	var hasRequiredVersion;
 
-	var _$b = lodash_1;
-
-	var graph = Graph$2;
-
-	var DEFAULT_EDGE_NAME = "\x00";
-	var GRAPH_NODE = "\x00";
-	var EDGE_KEY_DELIM = "\x01";
-
-	// Implementation notes:
-	//
-	//  * Node id query functions should return string ids for the nodes
-	//  * Edge id query functions should return an "edgeObj", edge object, that is
-	//    composed of enough information to uniquely identify an edge: {v, w, name}.
-	//  * Internally we use an "edgeId", a stringified form of the edgeObj, to
-	//    reference edges. This is because we need a performant way to look these
-	//    edges up and, object properties, which have string keys, are the closest
-	//    we're going to get to a performant hashtable in JavaScript.
-
-	function Graph$2(opts) {
-	  this._isDirected = _$b.has(opts, "directed") ? opts.directed : true;
-	  this._isMultigraph = _$b.has(opts, "multigraph") ? opts.multigraph : false;
-	  this._isCompound = _$b.has(opts, "compound") ? opts.compound : false;
-
-	  // Label for the graph itself
-	  this._label = undefined;
-
-	  // Defaults to be set when creating a new node
-	  this._defaultNodeLabelFn = _$b.constant(undefined);
-
-	  // Defaults to be set when creating a new edge
-	  this._defaultEdgeLabelFn = _$b.constant(undefined);
-
-	  // v -> label
-	  this._nodes = {};
-
-	  if (this._isCompound) {
-	    // v -> parent
-	    this._parent = {};
-
-	    // v -> children
-	    this._children = {};
-	    this._children[GRAPH_NODE] = {};
-	  }
-
-	  // v -> edgeObj
-	  this._in = {};
-
-	  // u -> v -> Number
-	  this._preds = {};
-
-	  // v -> edgeObj
-	  this._out = {};
-
-	  // v -> w -> Number
-	  this._sucs = {};
-
-	  // e -> edgeObj
-	  this._edgeObjs = {};
-
-	  // e -> label
-	  this._edgeLabels = {};
+	function requireVersion () {
+		if (hasRequiredVersion) return version;
+		hasRequiredVersion = 1;
+		version = '2.1.8';
+		return version;
 	}
 
-	/* Number of nodes in the graph. Should only be changed by the implementation. */
-	Graph$2.prototype._nodeCount = 0;
+	var lib;
+	var hasRequiredLib;
 
-	/* Number of edges in the graph. Should only be changed by the implementation. */
-	Graph$2.prototype._edgeCount = 0;
-
-
-	/* === Graph functions ========= */
-
-	Graph$2.prototype.isDirected = function() {
-	  return this._isDirected;
-	};
-
-	Graph$2.prototype.isMultigraph = function() {
-	  return this._isMultigraph;
-	};
-
-	Graph$2.prototype.isCompound = function() {
-	  return this._isCompound;
-	};
-
-	Graph$2.prototype.setGraph = function(label) {
-	  this._label = label;
-	  return this;
-	};
-
-	Graph$2.prototype.graph = function() {
-	  return this._label;
-	};
-
-
-	/* === Node functions ========== */
-
-	Graph$2.prototype.setDefaultNodeLabel = function(newDefault) {
-	  if (!_$b.isFunction(newDefault)) {
-	    newDefault = _$b.constant(newDefault);
-	  }
-	  this._defaultNodeLabelFn = newDefault;
-	  return this;
-	};
-
-	Graph$2.prototype.nodeCount = function() {
-	  return this._nodeCount;
-	};
-
-	Graph$2.prototype.nodes = function() {
-	  return _$b.keys(this._nodes);
-	};
-
-	Graph$2.prototype.sources = function() {
-	  var self = this;
-	  return _$b.filter(this.nodes(), function(v) {
-	    return _$b.isEmpty(self._in[v]);
-	  });
-	};
-
-	Graph$2.prototype.sinks = function() {
-	  var self = this;
-	  return _$b.filter(this.nodes(), function(v) {
-	    return _$b.isEmpty(self._out[v]);
-	  });
-	};
-
-	Graph$2.prototype.setNodes = function(vs, value) {
-	  var args = arguments;
-	  var self = this;
-	  _$b.each(vs, function(v) {
-	    if (args.length > 1) {
-	      self.setNode(v, value);
-	    } else {
-	      self.setNode(v);
-	    }
-	  });
-	  return this;
-	};
-
-	Graph$2.prototype.setNode = function(v, value) {
-	  if (_$b.has(this._nodes, v)) {
-	    if (arguments.length > 1) {
-	      this._nodes[v] = value;
-	    }
-	    return this;
-	  }
-
-	  this._nodes[v] = arguments.length > 1 ? value : this._defaultNodeLabelFn(v);
-	  if (this._isCompound) {
-	    this._parent[v] = GRAPH_NODE;
-	    this._children[v] = {};
-	    this._children[GRAPH_NODE][v] = true;
-	  }
-	  this._in[v] = {};
-	  this._preds[v] = {};
-	  this._out[v] = {};
-	  this._sucs[v] = {};
-	  ++this._nodeCount;
-	  return this;
-	};
-
-	Graph$2.prototype.node = function(v) {
-	  return this._nodes[v];
-	};
-
-	Graph$2.prototype.hasNode = function(v) {
-	  return _$b.has(this._nodes, v);
-	};
-
-	Graph$2.prototype.removeNode =  function(v) {
-	  var self = this;
-	  if (_$b.has(this._nodes, v)) {
-	    var removeEdge = function(e) { self.removeEdge(self._edgeObjs[e]); };
-	    delete this._nodes[v];
-	    if (this._isCompound) {
-	      this._removeFromParentsChildList(v);
-	      delete this._parent[v];
-	      _$b.each(this.children(v), function(child) {
-	        self.setParent(child);
-	      });
-	      delete this._children[v];
-	    }
-	    _$b.each(_$b.keys(this._in[v]), removeEdge);
-	    delete this._in[v];
-	    delete this._preds[v];
-	    _$b.each(_$b.keys(this._out[v]), removeEdge);
-	    delete this._out[v];
-	    delete this._sucs[v];
-	    --this._nodeCount;
-	  }
-	  return this;
-	};
-
-	Graph$2.prototype.setParent = function(v, parent) {
-	  if (!this._isCompound) {
-	    throw new Error("Cannot set parent in a non-compound graph");
-	  }
-
-	  if (_$b.isUndefined(parent)) {
-	    parent = GRAPH_NODE;
-	  } else {
-	    // Coerce parent to string
-	    parent += "";
-	    for (var ancestor = parent;
-	      !_$b.isUndefined(ancestor);
-	      ancestor = this.parent(ancestor)) {
-	      if (ancestor === v) {
-	        throw new Error("Setting " + parent+ " as parent of " + v +
-	                        " would create a cycle");
-	      }
-	    }
-
-	    this.setNode(parent);
-	  }
-
-	  this.setNode(v);
-	  this._removeFromParentsChildList(v);
-	  this._parent[v] = parent;
-	  this._children[parent][v] = true;
-	  return this;
-	};
-
-	Graph$2.prototype._removeFromParentsChildList = function(v) {
-	  delete this._children[this._parent[v]][v];
-	};
-
-	Graph$2.prototype.parent = function(v) {
-	  if (this._isCompound) {
-	    var parent = this._parent[v];
-	    if (parent !== GRAPH_NODE) {
-	      return parent;
-	    }
-	  }
-	};
-
-	Graph$2.prototype.children = function(v) {
-	  if (_$b.isUndefined(v)) {
-	    v = GRAPH_NODE;
-	  }
-
-	  if (this._isCompound) {
-	    var children = this._children[v];
-	    if (children) {
-	      return _$b.keys(children);
-	    }
-	  } else if (v === GRAPH_NODE) {
-	    return this.nodes();
-	  } else if (this.hasNode(v)) {
-	    return [];
-	  }
-	};
-
-	Graph$2.prototype.predecessors = function(v) {
-	  var predsV = this._preds[v];
-	  if (predsV) {
-	    return _$b.keys(predsV);
-	  }
-	};
-
-	Graph$2.prototype.successors = function(v) {
-	  var sucsV = this._sucs[v];
-	  if (sucsV) {
-	    return _$b.keys(sucsV);
-	  }
-	};
-
-	Graph$2.prototype.neighbors = function(v) {
-	  var preds = this.predecessors(v);
-	  if (preds) {
-	    return _$b.union(preds, this.successors(v));
-	  }
-	};
-
-	Graph$2.prototype.isLeaf = function (v) {
-	  var neighbors;
-	  if (this.isDirected()) {
-	    neighbors = this.successors(v);
-	  } else {
-	    neighbors = this.neighbors(v);
-	  }
-	  return neighbors.length === 0;
-	};
-
-	Graph$2.prototype.filterNodes = function(filter) {
-	  var copy = new this.constructor({
-	    directed: this._isDirected,
-	    multigraph: this._isMultigraph,
-	    compound: this._isCompound
-	  });
-
-	  copy.setGraph(this.graph());
-
-	  var self = this;
-	  _$b.each(this._nodes, function(value, v) {
-	    if (filter(v)) {
-	      copy.setNode(v, value);
-	    }
-	  });
-
-	  _$b.each(this._edgeObjs, function(e) {
-	    if (copy.hasNode(e.v) && copy.hasNode(e.w)) {
-	      copy.setEdge(e, self.edge(e));
-	    }
-	  });
-
-	  var parents = {};
-	  function findParent(v) {
-	    var parent = self.parent(v);
-	    if (parent === undefined || copy.hasNode(parent)) {
-	      parents[v] = parent;
-	      return parent;
-	    } else if (parent in parents) {
-	      return parents[parent];
-	    } else {
-	      return findParent(parent);
-	    }
-	  }
-
-	  if (this._isCompound) {
-	    _$b.each(copy.nodes(), function(v) {
-	      copy.setParent(v, findParent(v));
-	    });
-	  }
-
-	  return copy;
-	};
-
-	/* === Edge functions ========== */
-
-	Graph$2.prototype.setDefaultEdgeLabel = function(newDefault) {
-	  if (!_$b.isFunction(newDefault)) {
-	    newDefault = _$b.constant(newDefault);
-	  }
-	  this._defaultEdgeLabelFn = newDefault;
-	  return this;
-	};
-
-	Graph$2.prototype.edgeCount = function() {
-	  return this._edgeCount;
-	};
-
-	Graph$2.prototype.edges = function() {
-	  return _$b.values(this._edgeObjs);
-	};
-
-	Graph$2.prototype.setPath = function(vs, value) {
-	  var self = this;
-	  var args = arguments;
-	  _$b.reduce(vs, function(v, w) {
-	    if (args.length > 1) {
-	      self.setEdge(v, w, value);
-	    } else {
-	      self.setEdge(v, w);
-	    }
-	    return w;
-	  });
-	  return this;
-	};
-
-	/*
-	 * setEdge(v, w, [value, [name]])
-	 * setEdge({ v, w, [name] }, [value])
-	 */
-	Graph$2.prototype.setEdge = function() {
-	  var v, w, name, value;
-	  var valueSpecified = false;
-	  var arg0 = arguments[0];
-
-	  if (typeof arg0 === "object" && arg0 !== null && "v" in arg0) {
-	    v = arg0.v;
-	    w = arg0.w;
-	    name = arg0.name;
-	    if (arguments.length === 2) {
-	      value = arguments[1];
-	      valueSpecified = true;
-	    }
-	  } else {
-	    v = arg0;
-	    w = arguments[1];
-	    name = arguments[3];
-	    if (arguments.length > 2) {
-	      value = arguments[2];
-	      valueSpecified = true;
-	    }
-	  }
-
-	  v = "" + v;
-	  w = "" + w;
-	  if (!_$b.isUndefined(name)) {
-	    name = "" + name;
-	  }
-
-	  var e = edgeArgsToId(this._isDirected, v, w, name);
-	  if (_$b.has(this._edgeLabels, e)) {
-	    if (valueSpecified) {
-	      this._edgeLabels[e] = value;
-	    }
-	    return this;
-	  }
-
-	  if (!_$b.isUndefined(name) && !this._isMultigraph) {
-	    throw new Error("Cannot set a named edge when isMultigraph = false");
-	  }
-
-	  // It didn't exist, so we need to create it.
-	  // First ensure the nodes exist.
-	  this.setNode(v);
-	  this.setNode(w);
-
-	  this._edgeLabels[e] = valueSpecified ? value : this._defaultEdgeLabelFn(v, w, name);
-
-	  var edgeObj = edgeArgsToObj(this._isDirected, v, w, name);
-	  // Ensure we add undirected edges in a consistent way.
-	  v = edgeObj.v;
-	  w = edgeObj.w;
-
-	  Object.freeze(edgeObj);
-	  this._edgeObjs[e] = edgeObj;
-	  incrementOrInitEntry(this._preds[w], v);
-	  incrementOrInitEntry(this._sucs[v], w);
-	  this._in[w][e] = edgeObj;
-	  this._out[v][e] = edgeObj;
-	  this._edgeCount++;
-	  return this;
-	};
-
-	Graph$2.prototype.edge = function(v, w, name) {
-	  var e = (arguments.length === 1
-	    ? edgeObjToId(this._isDirected, arguments[0])
-	    : edgeArgsToId(this._isDirected, v, w, name));
-	  return this._edgeLabels[e];
-	};
-
-	Graph$2.prototype.hasEdge = function(v, w, name) {
-	  var e = (arguments.length === 1
-	    ? edgeObjToId(this._isDirected, arguments[0])
-	    : edgeArgsToId(this._isDirected, v, w, name));
-	  return _$b.has(this._edgeLabels, e);
-	};
-
-	Graph$2.prototype.removeEdge = function(v, w, name) {
-	  var e = (arguments.length === 1
-	    ? edgeObjToId(this._isDirected, arguments[0])
-	    : edgeArgsToId(this._isDirected, v, w, name));
-	  var edge = this._edgeObjs[e];
-	  if (edge) {
-	    v = edge.v;
-	    w = edge.w;
-	    delete this._edgeLabels[e];
-	    delete this._edgeObjs[e];
-	    decrementOrRemoveEntry(this._preds[w], v);
-	    decrementOrRemoveEntry(this._sucs[v], w);
-	    delete this._in[w][e];
-	    delete this._out[v][e];
-	    this._edgeCount--;
-	  }
-	  return this;
-	};
-
-	Graph$2.prototype.inEdges = function(v, u) {
-	  var inV = this._in[v];
-	  if (inV) {
-	    var edges = _$b.values(inV);
-	    if (!u) {
-	      return edges;
-	    }
-	    return _$b.filter(edges, function(edge) { return edge.v === u; });
-	  }
-	};
-
-	Graph$2.prototype.outEdges = function(v, w) {
-	  var outV = this._out[v];
-	  if (outV) {
-	    var edges = _$b.values(outV);
-	    if (!w) {
-	      return edges;
-	    }
-	    return _$b.filter(edges, function(edge) { return edge.w === w; });
-	  }
-	};
-
-	Graph$2.prototype.nodeEdges = function(v, w) {
-	  var inEdges = this.inEdges(v, w);
-	  if (inEdges) {
-	    return inEdges.concat(this.outEdges(v, w));
-	  }
-	};
-
-	function incrementOrInitEntry(map, k) {
-	  if (map[k]) {
-	    map[k]++;
-	  } else {
-	    map[k] = 1;
-	  }
+	function requireLib () {
+		if (hasRequiredLib) return lib;
+		hasRequiredLib = 1;
+		// Includes only the "core" of graphlib
+		lib = {
+		  Graph: requireGraph(),
+		  version: requireVersion()
+		};
+		return lib;
 	}
 
-	function decrementOrRemoveEntry(map, k) {
-	  if (!--map[k]) { delete map[k]; }
+	var json;
+	var hasRequiredJson;
+
+	function requireJson () {
+		if (hasRequiredJson) return json;
+		hasRequiredJson = 1;
+		var _ = requireLodash();
+		var Graph = requireGraph();
+
+		json = {
+		  write: write,
+		  read: read
+		};
+
+		function write(g) {
+		  var json = {
+		    options: {
+		      directed: g.isDirected(),
+		      multigraph: g.isMultigraph(),
+		      compound: g.isCompound()
+		    },
+		    nodes: writeNodes(g),
+		    edges: writeEdges(g)
+		  };
+		  if (!_.isUndefined(g.graph())) {
+		    json.value = _.clone(g.graph());
+		  }
+		  return json;
+		}
+
+		function writeNodes(g) {
+		  return _.map(g.nodes(), function(v) {
+		    var nodeValue = g.node(v);
+		    var parent = g.parent(v);
+		    var node = { v: v };
+		    if (!_.isUndefined(nodeValue)) {
+		      node.value = nodeValue;
+		    }
+		    if (!_.isUndefined(parent)) {
+		      node.parent = parent;
+		    }
+		    return node;
+		  });
+		}
+
+		function writeEdges(g) {
+		  return _.map(g.edges(), function(e) {
+		    var edgeValue = g.edge(e);
+		    var edge = { v: e.v, w: e.w };
+		    if (!_.isUndefined(e.name)) {
+		      edge.name = e.name;
+		    }
+		    if (!_.isUndefined(edgeValue)) {
+		      edge.value = edgeValue;
+		    }
+		    return edge;
+		  });
+		}
+
+		function read(json) {
+		  var g = new Graph(json.options).setGraph(json.value);
+		  _.each(json.nodes, function(entry) {
+		    g.setNode(entry.v, entry.value);
+		    if (entry.parent) {
+		      g.setParent(entry.v, entry.parent);
+		    }
+		  });
+		  _.each(json.edges, function(entry) {
+		    g.setEdge({ v: entry.v, w: entry.w, name: entry.name }, entry.value);
+		  });
+		  return g;
+		}
+		return json;
 	}
 
-	function edgeArgsToId(isDirected, v_, w_, name) {
-	  var v = "" + v_;
-	  var w = "" + w_;
-	  if (!isDirected && v > w) {
-	    var tmp = v;
-	    v = w;
-	    w = tmp;
-	  }
-	  return v + EDGE_KEY_DELIM + w + EDGE_KEY_DELIM +
-	             (_$b.isUndefined(name) ? DEFAULT_EDGE_NAME : name);
+	var components_1;
+	var hasRequiredComponents;
+
+	function requireComponents () {
+		if (hasRequiredComponents) return components_1;
+		hasRequiredComponents = 1;
+		var _ = requireLodash();
+
+		components_1 = components;
+
+		function components(g) {
+		  var visited = {};
+		  var cmpts = [];
+		  var cmpt;
+
+		  function dfs(v) {
+		    if (_.has(visited, v)) return;
+		    visited[v] = true;
+		    cmpt.push(v);
+		    _.each(g.successors(v), dfs);
+		    _.each(g.predecessors(v), dfs);
+		  }
+
+		  _.each(g.nodes(), function(v) {
+		    cmpt = [];
+		    dfs(v);
+		    if (cmpt.length) {
+		      cmpts.push(cmpt);
+		    }
+		  });
+
+		  return cmpts;
+		}
+		return components_1;
 	}
 
-	function edgeArgsToObj(isDirected, v_, w_, name) {
-	  var v = "" + v_;
-	  var w = "" + w_;
-	  if (!isDirected && v > w) {
-	    var tmp = v;
-	    v = w;
-	    w = tmp;
-	  }
-	  var edgeObj =  { v: v, w: w };
-	  if (name) {
-	    edgeObj.name = name;
-	  }
-	  return edgeObj;
+	var priorityQueue;
+	var hasRequiredPriorityQueue;
+
+	function requirePriorityQueue () {
+		if (hasRequiredPriorityQueue) return priorityQueue;
+		hasRequiredPriorityQueue = 1;
+		var _ = requireLodash();
+
+		priorityQueue = PriorityQueue;
+
+		/**
+		 * A min-priority queue data structure. This algorithm is derived from Cormen,
+		 * et al., "Introduction to Algorithms". The basic idea of a min-priority
+		 * queue is that you can efficiently (in O(1) time) get the smallest key in
+		 * the queue. Adding and removing elements takes O(log n) time. A key can
+		 * have its priority decreased in O(log n) time.
+		 */
+		function PriorityQueue() {
+		  this._arr = [];
+		  this._keyIndices = {};
+		}
+
+		/**
+		 * Returns the number of elements in the queue. Takes `O(1)` time.
+		 */
+		PriorityQueue.prototype.size = function() {
+		  return this._arr.length;
+		};
+
+		/**
+		 * Returns the keys that are in the queue. Takes `O(n)` time.
+		 */
+		PriorityQueue.prototype.keys = function() {
+		  return this._arr.map(function(x) { return x.key; });
+		};
+
+		/**
+		 * Returns `true` if **key** is in the queue and `false` if not.
+		 */
+		PriorityQueue.prototype.has = function(key) {
+		  return _.has(this._keyIndices, key);
+		};
+
+		/**
+		 * Returns the priority for **key**. If **key** is not present in the queue
+		 * then this function returns `undefined`. Takes `O(1)` time.
+		 *
+		 * @param {Object} key
+		 */
+		PriorityQueue.prototype.priority = function(key) {
+		  var index = this._keyIndices[key];
+		  if (index !== undefined) {
+		    return this._arr[index].priority;
+		  }
+		};
+
+		/**
+		 * Returns the key for the minimum element in this queue. If the queue is
+		 * empty this function throws an Error. Takes `O(1)` time.
+		 */
+		PriorityQueue.prototype.min = function() {
+		  if (this.size() === 0) {
+		    throw new Error("Queue underflow");
+		  }
+		  return this._arr[0].key;
+		};
+
+		/**
+		 * Inserts a new key into the priority queue. If the key already exists in
+		 * the queue this function returns `false`; otherwise it will return `true`.
+		 * Takes `O(n)` time.
+		 *
+		 * @param {Object} key the key to add
+		 * @param {Number} priority the initial priority for the key
+		 */
+		PriorityQueue.prototype.add = function(key, priority) {
+		  var keyIndices = this._keyIndices;
+		  key = String(key);
+		  if (!_.has(keyIndices, key)) {
+		    var arr = this._arr;
+		    var index = arr.length;
+		    keyIndices[key] = index;
+		    arr.push({key: key, priority: priority});
+		    this._decrease(index);
+		    return true;
+		  }
+		  return false;
+		};
+
+		/**
+		 * Removes and returns the smallest key in the queue. Takes `O(log n)` time.
+		 */
+		PriorityQueue.prototype.removeMin = function() {
+		  this._swap(0, this._arr.length - 1);
+		  var min = this._arr.pop();
+		  delete this._keyIndices[min.key];
+		  this._heapify(0);
+		  return min.key;
+		};
+
+		/**
+		 * Decreases the priority for **key** to **priority**. If the new priority is
+		 * greater than the previous priority, this function will throw an Error.
+		 *
+		 * @param {Object} key the key for which to raise priority
+		 * @param {Number} priority the new priority for the key
+		 */
+		PriorityQueue.prototype.decrease = function(key, priority) {
+		  var index = this._keyIndices[key];
+		  if (priority > this._arr[index].priority) {
+		    throw new Error("New priority is greater than current priority. " +
+		        "Key: " + key + " Old: " + this._arr[index].priority + " New: " + priority);
+		  }
+		  this._arr[index].priority = priority;
+		  this._decrease(index);
+		};
+
+		PriorityQueue.prototype._heapify = function(i) {
+		  var arr = this._arr;
+		  var l = 2 * i;
+		  var r = l + 1;
+		  var largest = i;
+		  if (l < arr.length) {
+		    largest = arr[l].priority < arr[largest].priority ? l : largest;
+		    if (r < arr.length) {
+		      largest = arr[r].priority < arr[largest].priority ? r : largest;
+		    }
+		    if (largest !== i) {
+		      this._swap(i, largest);
+		      this._heapify(largest);
+		    }
+		  }
+		};
+
+		PriorityQueue.prototype._decrease = function(index) {
+		  var arr = this._arr;
+		  var priority = arr[index].priority;
+		  var parent;
+		  while (index !== 0) {
+		    parent = index >> 1;
+		    if (arr[parent].priority < priority) {
+		      break;
+		    }
+		    this._swap(index, parent);
+		    index = parent;
+		  }
+		};
+
+		PriorityQueue.prototype._swap = function(i, j) {
+		  var arr = this._arr;
+		  var keyIndices = this._keyIndices;
+		  var origArrI = arr[i];
+		  var origArrJ = arr[j];
+		  arr[i] = origArrJ;
+		  arr[j] = origArrI;
+		  keyIndices[origArrJ.key] = i;
+		  keyIndices[origArrI.key] = j;
+		};
+		return priorityQueue;
 	}
 
-	function edgeObjToId(isDirected, edgeObj) {
-	  return edgeArgsToId(isDirected, edgeObj.v, edgeObj.w, edgeObj.name);
+	var dijkstra_1;
+	var hasRequiredDijkstra;
+
+	function requireDijkstra () {
+		if (hasRequiredDijkstra) return dijkstra_1;
+		hasRequiredDijkstra = 1;
+		var _ = requireLodash();
+		var PriorityQueue = requirePriorityQueue();
+
+		dijkstra_1 = dijkstra;
+
+		var DEFAULT_WEIGHT_FUNC = _.constant(1);
+
+		function dijkstra(g, source, weightFn, edgeFn) {
+		  return runDijkstra(g, String(source),
+		    weightFn || DEFAULT_WEIGHT_FUNC,
+		    edgeFn || function(v) { return g.outEdges(v); });
+		}
+
+		function runDijkstra(g, source, weightFn, edgeFn) {
+		  var results = {};
+		  var pq = new PriorityQueue();
+		  var v, vEntry;
+
+		  var updateNeighbors = function(edge) {
+		    var w = edge.v !== v ? edge.v : edge.w;
+		    var wEntry = results[w];
+		    var weight = weightFn(edge);
+		    var distance = vEntry.distance + weight;
+
+		    if (weight < 0) {
+		      throw new Error("dijkstra does not allow negative edge weights. " +
+		                      "Bad edge: " + edge + " Weight: " + weight);
+		    }
+
+		    if (distance < wEntry.distance) {
+		      wEntry.distance = distance;
+		      wEntry.predecessor = v;
+		      pq.decrease(w, distance);
+		    }
+		  };
+
+		  g.nodes().forEach(function(v) {
+		    var distance = v === source ? 0 : Number.POSITIVE_INFINITY;
+		    results[v] = { distance: distance };
+		    pq.add(v, distance);
+		  });
+
+		  while (pq.size() > 0) {
+		    v = pq.removeMin();
+		    vEntry = results[v];
+		    if (vEntry.distance === Number.POSITIVE_INFINITY) {
+		      break;
+		    }
+
+		    edgeFn(v).forEach(updateNeighbors);
+		  }
+
+		  return results;
+		}
+		return dijkstra_1;
 	}
 
-	var version = '2.1.8';
+	var dijkstraAll_1;
+	var hasRequiredDijkstraAll;
 
-	// Includes only the "core" of graphlib
-	var lib$1 = {
-	  Graph: graph,
-	  version: version
-	};
+	function requireDijkstraAll () {
+		if (hasRequiredDijkstraAll) return dijkstraAll_1;
+		hasRequiredDijkstraAll = 1;
+		var dijkstra = requireDijkstra();
+		var _ = requireLodash();
 
-	var _$a = lodash_1;
-	var Graph$1 = graph;
+		dijkstraAll_1 = dijkstraAll;
 
-	var json = {
-	  write: write,
-	  read: read
-	};
-
-	function write(g) {
-	  var json = {
-	    options: {
-	      directed: g.isDirected(),
-	      multigraph: g.isMultigraph(),
-	      compound: g.isCompound()
-	    },
-	    nodes: writeNodes(g),
-	    edges: writeEdges(g)
-	  };
-	  if (!_$a.isUndefined(g.graph())) {
-	    json.value = _$a.clone(g.graph());
-	  }
-	  return json;
+		function dijkstraAll(g, weightFunc, edgeFunc) {
+		  return _.transform(g.nodes(), function(acc, v) {
+		    acc[v] = dijkstra(g, v, weightFunc, edgeFunc);
+		  }, {});
+		}
+		return dijkstraAll_1;
 	}
 
-	function writeNodes(g) {
-	  return _$a.map(g.nodes(), function(v) {
-	    var nodeValue = g.node(v);
-	    var parent = g.parent(v);
-	    var node = { v: v };
-	    if (!_$a.isUndefined(nodeValue)) {
-	      node.value = nodeValue;
-	    }
-	    if (!_$a.isUndefined(parent)) {
-	      node.parent = parent;
-	    }
-	    return node;
-	  });
+	var tarjan_1;
+	var hasRequiredTarjan;
+
+	function requireTarjan () {
+		if (hasRequiredTarjan) return tarjan_1;
+		hasRequiredTarjan = 1;
+		var _ = requireLodash();
+
+		tarjan_1 = tarjan;
+
+		function tarjan(g) {
+		  var index = 0;
+		  var stack = [];
+		  var visited = {}; // node id -> { onStack, lowlink, index }
+		  var results = [];
+
+		  function dfs(v) {
+		    var entry = visited[v] = {
+		      onStack: true,
+		      lowlink: index,
+		      index: index++
+		    };
+		    stack.push(v);
+
+		    g.successors(v).forEach(function(w) {
+		      if (!_.has(visited, w)) {
+		        dfs(w);
+		        entry.lowlink = Math.min(entry.lowlink, visited[w].lowlink);
+		      } else if (visited[w].onStack) {
+		        entry.lowlink = Math.min(entry.lowlink, visited[w].index);
+		      }
+		    });
+
+		    if (entry.lowlink === entry.index) {
+		      var cmpt = [];
+		      var w;
+		      do {
+		        w = stack.pop();
+		        visited[w].onStack = false;
+		        cmpt.push(w);
+		      } while (v !== w);
+		      results.push(cmpt);
+		    }
+		  }
+
+		  g.nodes().forEach(function(v) {
+		    if (!_.has(visited, v)) {
+		      dfs(v);
+		    }
+		  });
+
+		  return results;
+		}
+		return tarjan_1;
 	}
 
-	function writeEdges(g) {
-	  return _$a.map(g.edges(), function(e) {
-	    var edgeValue = g.edge(e);
-	    var edge = { v: e.v, w: e.w };
-	    if (!_$a.isUndefined(e.name)) {
-	      edge.name = e.name;
-	    }
-	    if (!_$a.isUndefined(edgeValue)) {
-	      edge.value = edgeValue;
-	    }
-	    return edge;
-	  });
+	var findCycles_1;
+	var hasRequiredFindCycles;
+
+	function requireFindCycles () {
+		if (hasRequiredFindCycles) return findCycles_1;
+		hasRequiredFindCycles = 1;
+		var _ = requireLodash();
+		var tarjan = requireTarjan();
+
+		findCycles_1 = findCycles;
+
+		function findCycles(g) {
+		  return _.filter(tarjan(g), function(cmpt) {
+		    return cmpt.length > 1 || (cmpt.length === 1 && g.hasEdge(cmpt[0], cmpt[0]));
+		  });
+		}
+		return findCycles_1;
 	}
 
-	function read(json) {
-	  var g = new Graph$1(json.options).setGraph(json.value);
-	  _$a.each(json.nodes, function(entry) {
-	    g.setNode(entry.v, entry.value);
-	    if (entry.parent) {
-	      g.setParent(entry.v, entry.parent);
-	    }
-	  });
-	  _$a.each(json.edges, function(entry) {
-	    g.setEdge({ v: entry.v, w: entry.w, name: entry.name }, entry.value);
-	  });
-	  return g;
+	var floydWarshall_1;
+	var hasRequiredFloydWarshall;
+
+	function requireFloydWarshall () {
+		if (hasRequiredFloydWarshall) return floydWarshall_1;
+		hasRequiredFloydWarshall = 1;
+		var _ = requireLodash();
+
+		floydWarshall_1 = floydWarshall;
+
+		var DEFAULT_WEIGHT_FUNC = _.constant(1);
+
+		function floydWarshall(g, weightFn, edgeFn) {
+		  return runFloydWarshall(g,
+		    weightFn || DEFAULT_WEIGHT_FUNC,
+		    edgeFn || function(v) { return g.outEdges(v); });
+		}
+
+		function runFloydWarshall(g, weightFn, edgeFn) {
+		  var results = {};
+		  var nodes = g.nodes();
+
+		  nodes.forEach(function(v) {
+		    results[v] = {};
+		    results[v][v] = { distance: 0 };
+		    nodes.forEach(function(w) {
+		      if (v !== w) {
+		        results[v][w] = { distance: Number.POSITIVE_INFINITY };
+		      }
+		    });
+		    edgeFn(v).forEach(function(edge) {
+		      var w = edge.v === v ? edge.w : edge.v;
+		      var d = weightFn(edge);
+		      results[v][w] = { distance: d, predecessor: v };
+		    });
+		  });
+
+		  nodes.forEach(function(k) {
+		    var rowK = results[k];
+		    nodes.forEach(function(i) {
+		      var rowI = results[i];
+		      nodes.forEach(function(j) {
+		        var ik = rowI[k];
+		        var kj = rowK[j];
+		        var ij = rowI[j];
+		        var altDistance = ik.distance + kj.distance;
+		        if (altDistance < ij.distance) {
+		          ij.distance = altDistance;
+		          ij.predecessor = kj.predecessor;
+		        }
+		      });
+		    });
+		  });
+
+		  return results;
+		}
+		return floydWarshall_1;
 	}
 
-	var _$9 = lodash_1;
+	var topsort_1;
+	var hasRequiredTopsort;
 
-	var components_1 = components;
+	function requireTopsort () {
+		if (hasRequiredTopsort) return topsort_1;
+		hasRequiredTopsort = 1;
+		var _ = requireLodash();
 
-	function components(g) {
-	  var visited = {};
-	  var cmpts = [];
-	  var cmpt;
+		topsort_1 = topsort;
+		topsort.CycleException = CycleException;
 
-	  function dfs(v) {
-	    if (_$9.has(visited, v)) return;
-	    visited[v] = true;
-	    cmpt.push(v);
-	    _$9.each(g.successors(v), dfs);
-	    _$9.each(g.predecessors(v), dfs);
-	  }
+		function topsort(g) {
+		  var visited = {};
+		  var stack = {};
+		  var results = [];
 
-	  _$9.each(g.nodes(), function(v) {
-	    cmpt = [];
-	    dfs(v);
-	    if (cmpt.length) {
-	      cmpts.push(cmpt);
-	    }
-	  });
+		  function visit(node) {
+		    if (_.has(stack, node)) {
+		      throw new CycleException();
+		    }
 
-	  return cmpts;
+		    if (!_.has(visited, node)) {
+		      stack[node] = true;
+		      visited[node] = true;
+		      _.each(g.predecessors(node), visit);
+		      delete stack[node];
+		      results.push(node);
+		    }
+		  }
+
+		  _.each(g.sinks(), visit);
+
+		  if (_.size(visited) !== g.nodeCount()) {
+		    throw new CycleException();
+		  }
+
+		  return results;
+		}
+
+		function CycleException() {}
+		CycleException.prototype = new Error(); // must be an instance of Error to pass testing
+		return topsort_1;
 	}
 
-	var _$8 = lodash_1;
+	var isAcyclic_1;
+	var hasRequiredIsAcyclic;
 
-	var priorityQueue = PriorityQueue$2;
+	function requireIsAcyclic () {
+		if (hasRequiredIsAcyclic) return isAcyclic_1;
+		hasRequiredIsAcyclic = 1;
+		var topsort = requireTopsort();
 
-	/**
-	 * A min-priority queue data structure. This algorithm is derived from Cormen,
-	 * et al., "Introduction to Algorithms". The basic idea of a min-priority
-	 * queue is that you can efficiently (in O(1) time) get the smallest key in
-	 * the queue. Adding and removing elements takes O(log n) time. A key can
-	 * have its priority decreased in O(log n) time.
-	 */
-	function PriorityQueue$2() {
-	  this._arr = [];
-	  this._keyIndices = {};
+		isAcyclic_1 = isAcyclic;
+
+		function isAcyclic(g) {
+		  try {
+		    topsort(g);
+		  } catch (e) {
+		    if (e instanceof topsort.CycleException) {
+		      return false;
+		    }
+		    throw e;
+		  }
+		  return true;
+		}
+		return isAcyclic_1;
 	}
 
-	/**
-	 * Returns the number of elements in the queue. Takes `O(1)` time.
-	 */
-	PriorityQueue$2.prototype.size = function() {
-	  return this._arr.length;
-	};
+	var dfs_1;
+	var hasRequiredDfs;
 
-	/**
-	 * Returns the keys that are in the queue. Takes `O(n)` time.
-	 */
-	PriorityQueue$2.prototype.keys = function() {
-	  return this._arr.map(function(x) { return x.key; });
-	};
+	function requireDfs () {
+		if (hasRequiredDfs) return dfs_1;
+		hasRequiredDfs = 1;
+		var _ = requireLodash();
 
-	/**
-	 * Returns `true` if **key** is in the queue and `false` if not.
-	 */
-	PriorityQueue$2.prototype.has = function(key) {
-	  return _$8.has(this._keyIndices, key);
-	};
+		dfs_1 = dfs;
 
-	/**
-	 * Returns the priority for **key**. If **key** is not present in the queue
-	 * then this function returns `undefined`. Takes `O(1)` time.
-	 *
-	 * @param {Object} key
-	 */
-	PriorityQueue$2.prototype.priority = function(key) {
-	  var index = this._keyIndices[key];
-	  if (index !== undefined) {
-	    return this._arr[index].priority;
-	  }
-	};
+		/*
+		 * A helper that preforms a pre- or post-order traversal on the input graph
+		 * and returns the nodes in the order they were visited. If the graph is
+		 * undirected then this algorithm will navigate using neighbors. If the graph
+		 * is directed then this algorithm will navigate using successors.
+		 *
+		 * Order must be one of "pre" or "post".
+		 */
+		function dfs(g, vs, order) {
+		  if (!_.isArray(vs)) {
+		    vs = [vs];
+		  }
 
-	/**
-	 * Returns the key for the minimum element in this queue. If the queue is
-	 * empty this function throws an Error. Takes `O(1)` time.
-	 */
-	PriorityQueue$2.prototype.min = function() {
-	  if (this.size() === 0) {
-	    throw new Error("Queue underflow");
-	  }
-	  return this._arr[0].key;
-	};
+		  var navigation = (g.isDirected() ? g.successors : g.neighbors).bind(g);
 
-	/**
-	 * Inserts a new key into the priority queue. If the key already exists in
-	 * the queue this function returns `false`; otherwise it will return `true`.
-	 * Takes `O(n)` time.
-	 *
-	 * @param {Object} key the key to add
-	 * @param {Number} priority the initial priority for the key
-	 */
-	PriorityQueue$2.prototype.add = function(key, priority) {
-	  var keyIndices = this._keyIndices;
-	  key = String(key);
-	  if (!_$8.has(keyIndices, key)) {
-	    var arr = this._arr;
-	    var index = arr.length;
-	    keyIndices[key] = index;
-	    arr.push({key: key, priority: priority});
-	    this._decrease(index);
-	    return true;
-	  }
-	  return false;
-	};
+		  var acc = [];
+		  var visited = {};
+		  _.each(vs, function(v) {
+		    if (!g.hasNode(v)) {
+		      throw new Error("Graph does not have node: " + v);
+		    }
 
-	/**
-	 * Removes and returns the smallest key in the queue. Takes `O(log n)` time.
-	 */
-	PriorityQueue$2.prototype.removeMin = function() {
-	  this._swap(0, this._arr.length - 1);
-	  var min = this._arr.pop();
-	  delete this._keyIndices[min.key];
-	  this._heapify(0);
-	  return min.key;
-	};
+		    doDfs(g, v, order === "post", visited, navigation, acc);
+		  });
+		  return acc;
+		}
 
-	/**
-	 * Decreases the priority for **key** to **priority**. If the new priority is
-	 * greater than the previous priority, this function will throw an Error.
-	 *
-	 * @param {Object} key the key for which to raise priority
-	 * @param {Number} priority the new priority for the key
-	 */
-	PriorityQueue$2.prototype.decrease = function(key, priority) {
-	  var index = this._keyIndices[key];
-	  if (priority > this._arr[index].priority) {
-	    throw new Error("New priority is greater than current priority. " +
-	        "Key: " + key + " Old: " + this._arr[index].priority + " New: " + priority);
-	  }
-	  this._arr[index].priority = priority;
-	  this._decrease(index);
-	};
+		function doDfs(g, v, postorder, visited, navigation, acc) {
+		  if (!_.has(visited, v)) {
+		    visited[v] = true;
 
-	PriorityQueue$2.prototype._heapify = function(i) {
-	  var arr = this._arr;
-	  var l = 2 * i;
-	  var r = l + 1;
-	  var largest = i;
-	  if (l < arr.length) {
-	    largest = arr[l].priority < arr[largest].priority ? l : largest;
-	    if (r < arr.length) {
-	      largest = arr[r].priority < arr[largest].priority ? r : largest;
-	    }
-	    if (largest !== i) {
-	      this._swap(i, largest);
-	      this._heapify(largest);
-	    }
-	  }
-	};
-
-	PriorityQueue$2.prototype._decrease = function(index) {
-	  var arr = this._arr;
-	  var priority = arr[index].priority;
-	  var parent;
-	  while (index !== 0) {
-	    parent = index >> 1;
-	    if (arr[parent].priority < priority) {
-	      break;
-	    }
-	    this._swap(index, parent);
-	    index = parent;
-	  }
-	};
-
-	PriorityQueue$2.prototype._swap = function(i, j) {
-	  var arr = this._arr;
-	  var keyIndices = this._keyIndices;
-	  var origArrI = arr[i];
-	  var origArrJ = arr[j];
-	  arr[i] = origArrJ;
-	  arr[j] = origArrI;
-	  keyIndices[origArrJ.key] = i;
-	  keyIndices[origArrI.key] = j;
-	};
-
-	var _$7 = lodash_1;
-	var PriorityQueue$1 = priorityQueue;
-
-	var dijkstra_1 = dijkstra$1;
-
-	var DEFAULT_WEIGHT_FUNC$1 = _$7.constant(1);
-
-	function dijkstra$1(g, source, weightFn, edgeFn) {
-	  return runDijkstra(g, String(source),
-	    weightFn || DEFAULT_WEIGHT_FUNC$1,
-	    edgeFn || function(v) { return g.outEdges(v); });
+		    if (!postorder) { acc.push(v); }
+		    _.each(navigation(v), function(w) {
+		      doDfs(g, w, postorder, visited, navigation, acc);
+		    });
+		    if (postorder) { acc.push(v); }
+		  }
+		}
+		return dfs_1;
 	}
 
-	function runDijkstra(g, source, weightFn, edgeFn) {
-	  var results = {};
-	  var pq = new PriorityQueue$1();
-	  var v, vEntry;
+	var postorder_1;
+	var hasRequiredPostorder;
 
-	  var updateNeighbors = function(edge) {
-	    var w = edge.v !== v ? edge.v : edge.w;
-	    var wEntry = results[w];
-	    var weight = weightFn(edge);
-	    var distance = vEntry.distance + weight;
+	function requirePostorder () {
+		if (hasRequiredPostorder) return postorder_1;
+		hasRequiredPostorder = 1;
+		var dfs = requireDfs();
 
-	    if (weight < 0) {
-	      throw new Error("dijkstra does not allow negative edge weights. " +
-	                      "Bad edge: " + edge + " Weight: " + weight);
-	    }
+		postorder_1 = postorder;
 
-	    if (distance < wEntry.distance) {
-	      wEntry.distance = distance;
-	      wEntry.predecessor = v;
-	      pq.decrease(w, distance);
-	    }
-	  };
-
-	  g.nodes().forEach(function(v) {
-	    var distance = v === source ? 0 : Number.POSITIVE_INFINITY;
-	    results[v] = { distance: distance };
-	    pq.add(v, distance);
-	  });
-
-	  while (pq.size() > 0) {
-	    v = pq.removeMin();
-	    vEntry = results[v];
-	    if (vEntry.distance === Number.POSITIVE_INFINITY) {
-	      break;
-	    }
-
-	    edgeFn(v).forEach(updateNeighbors);
-	  }
-
-	  return results;
+		function postorder(g, vs) {
+		  return dfs(g, vs, "post");
+		}
+		return postorder_1;
 	}
 
-	var dijkstra = dijkstra_1;
-	var _$6 = lodash_1;
+	var preorder_1;
+	var hasRequiredPreorder;
 
-	var dijkstraAll_1 = dijkstraAll;
+	function requirePreorder () {
+		if (hasRequiredPreorder) return preorder_1;
+		hasRequiredPreorder = 1;
+		var dfs = requireDfs();
 
-	function dijkstraAll(g, weightFunc, edgeFunc) {
-	  return _$6.transform(g.nodes(), function(acc, v) {
-	    acc[v] = dijkstra(g, v, weightFunc, edgeFunc);
-	  }, {});
+		preorder_1 = preorder;
+
+		function preorder(g, vs) {
+		  return dfs(g, vs, "pre");
+		}
+		return preorder_1;
 	}
 
-	var _$5 = lodash_1;
+	var prim_1;
+	var hasRequiredPrim;
 
-	var tarjan_1 = tarjan$1;
+	function requirePrim () {
+		if (hasRequiredPrim) return prim_1;
+		hasRequiredPrim = 1;
+		var _ = requireLodash();
+		var Graph = requireGraph();
+		var PriorityQueue = requirePriorityQueue();
 
-	function tarjan$1(g) {
-	  var index = 0;
-	  var stack = [];
-	  var visited = {}; // node id -> { onStack, lowlink, index }
-	  var results = [];
+		prim_1 = prim;
 
-	  function dfs(v) {
-	    var entry = visited[v] = {
-	      onStack: true,
-	      lowlink: index,
-	      index: index++
-	    };
-	    stack.push(v);
+		function prim(g, weightFunc) {
+		  var result = new Graph();
+		  var parents = {};
+		  var pq = new PriorityQueue();
+		  var v;
 
-	    g.successors(v).forEach(function(w) {
-	      if (!_$5.has(visited, w)) {
-	        dfs(w);
-	        entry.lowlink = Math.min(entry.lowlink, visited[w].lowlink);
-	      } else if (visited[w].onStack) {
-	        entry.lowlink = Math.min(entry.lowlink, visited[w].index);
-	      }
-	    });
+		  function updateNeighbors(edge) {
+		    var w = edge.v === v ? edge.w : edge.v;
+		    var pri = pq.priority(w);
+		    if (pri !== undefined) {
+		      var edgeWeight = weightFunc(edge);
+		      if (edgeWeight < pri) {
+		        parents[w] = v;
+		        pq.decrease(w, edgeWeight);
+		      }
+		    }
+		  }
 
-	    if (entry.lowlink === entry.index) {
-	      var cmpt = [];
-	      var w;
-	      do {
-	        w = stack.pop();
-	        visited[w].onStack = false;
-	        cmpt.push(w);
-	      } while (v !== w);
-	      results.push(cmpt);
-	    }
-	  }
+		  if (g.nodeCount() === 0) {
+		    return result;
+		  }
 
-	  g.nodes().forEach(function(v) {
-	    if (!_$5.has(visited, v)) {
-	      dfs(v);
-	    }
-	  });
+		  _.each(g.nodes(), function(v) {
+		    pq.add(v, Number.POSITIVE_INFINITY);
+		    result.setNode(v);
+		  });
 
-	  return results;
+		  // Start from an arbitrary node
+		  pq.decrease(g.nodes()[0], 0);
+
+		  var init = false;
+		  while (pq.size() > 0) {
+		    v = pq.removeMin();
+		    if (_.has(parents, v)) {
+		      result.setEdge(v, parents[v]);
+		    } else if (init) {
+		      throw new Error("Input graph is not connected: " + g);
+		    } else {
+		      init = true;
+		    }
+
+		    g.nodeEdges(v).forEach(updateNeighbors);
+		  }
+
+		  return result;
+		}
+		return prim_1;
 	}
 
-	var _$4 = lodash_1;
-	var tarjan = tarjan_1;
+	var alg;
+	var hasRequiredAlg;
 
-	var findCycles_1 = findCycles;
-
-	function findCycles(g) {
-	  return _$4.filter(tarjan(g), function(cmpt) {
-	    return cmpt.length > 1 || (cmpt.length === 1 && g.hasEdge(cmpt[0], cmpt[0]));
-	  });
+	function requireAlg () {
+		if (hasRequiredAlg) return alg;
+		hasRequiredAlg = 1;
+		alg = {
+		  components: requireComponents(),
+		  dijkstra: requireDijkstra(),
+		  dijkstraAll: requireDijkstraAll(),
+		  findCycles: requireFindCycles(),
+		  floydWarshall: requireFloydWarshall(),
+		  isAcyclic: requireIsAcyclic(),
+		  postorder: requirePostorder(),
+		  preorder: requirePreorder(),
+		  prim: requirePrim(),
+		  tarjan: requireTarjan(),
+		  topsort: requireTopsort()
+		};
+		return alg;
 	}
-
-	var _$3 = lodash_1;
-
-	var floydWarshall_1 = floydWarshall;
-
-	var DEFAULT_WEIGHT_FUNC = _$3.constant(1);
-
-	function floydWarshall(g, weightFn, edgeFn) {
-	  return runFloydWarshall(g,
-	    weightFn || DEFAULT_WEIGHT_FUNC,
-	    edgeFn || function(v) { return g.outEdges(v); });
-	}
-
-	function runFloydWarshall(g, weightFn, edgeFn) {
-	  var results = {};
-	  var nodes = g.nodes();
-
-	  nodes.forEach(function(v) {
-	    results[v] = {};
-	    results[v][v] = { distance: 0 };
-	    nodes.forEach(function(w) {
-	      if (v !== w) {
-	        results[v][w] = { distance: Number.POSITIVE_INFINITY };
-	      }
-	    });
-	    edgeFn(v).forEach(function(edge) {
-	      var w = edge.v === v ? edge.w : edge.v;
-	      var d = weightFn(edge);
-	      results[v][w] = { distance: d, predecessor: v };
-	    });
-	  });
-
-	  nodes.forEach(function(k) {
-	    var rowK = results[k];
-	    nodes.forEach(function(i) {
-	      var rowI = results[i];
-	      nodes.forEach(function(j) {
-	        var ik = rowI[k];
-	        var kj = rowK[j];
-	        var ij = rowI[j];
-	        var altDistance = ik.distance + kj.distance;
-	        if (altDistance < ij.distance) {
-	          ij.distance = altDistance;
-	          ij.predecessor = kj.predecessor;
-	        }
-	      });
-	    });
-	  });
-
-	  return results;
-	}
-
-	var _$2 = lodash_1;
-
-	var topsort_1 = topsort$1;
-	topsort$1.CycleException = CycleException;
-
-	function topsort$1(g) {
-	  var visited = {};
-	  var stack = {};
-	  var results = [];
-
-	  function visit(node) {
-	    if (_$2.has(stack, node)) {
-	      throw new CycleException();
-	    }
-
-	    if (!_$2.has(visited, node)) {
-	      stack[node] = true;
-	      visited[node] = true;
-	      _$2.each(g.predecessors(node), visit);
-	      delete stack[node];
-	      results.push(node);
-	    }
-	  }
-
-	  _$2.each(g.sinks(), visit);
-
-	  if (_$2.size(visited) !== g.nodeCount()) {
-	    throw new CycleException();
-	  }
-
-	  return results;
-	}
-
-	function CycleException() {}
-	CycleException.prototype = new Error(); // must be an instance of Error to pass testing
-
-	var topsort = topsort_1;
-
-	var isAcyclic_1 = isAcyclic;
-
-	function isAcyclic(g) {
-	  try {
-	    topsort(g);
-	  } catch (e) {
-	    if (e instanceof topsort.CycleException) {
-	      return false;
-	    }
-	    throw e;
-	  }
-	  return true;
-	}
-
-	var _$1 = lodash_1;
-
-	var dfs_1 = dfs$2;
-
-	/*
-	 * A helper that preforms a pre- or post-order traversal on the input graph
-	 * and returns the nodes in the order they were visited. If the graph is
-	 * undirected then this algorithm will navigate using neighbors. If the graph
-	 * is directed then this algorithm will navigate using successors.
-	 *
-	 * Order must be one of "pre" or "post".
-	 */
-	function dfs$2(g, vs, order) {
-	  if (!_$1.isArray(vs)) {
-	    vs = [vs];
-	  }
-
-	  var navigation = (g.isDirected() ? g.successors : g.neighbors).bind(g);
-
-	  var acc = [];
-	  var visited = {};
-	  _$1.each(vs, function(v) {
-	    if (!g.hasNode(v)) {
-	      throw new Error("Graph does not have node: " + v);
-	    }
-
-	    doDfs(g, v, order === "post", visited, navigation, acc);
-	  });
-	  return acc;
-	}
-
-	function doDfs(g, v, postorder, visited, navigation, acc) {
-	  if (!_$1.has(visited, v)) {
-	    visited[v] = true;
-
-	    if (!postorder) { acc.push(v); }
-	    _$1.each(navigation(v), function(w) {
-	      doDfs(g, w, postorder, visited, navigation, acc);
-	    });
-	    if (postorder) { acc.push(v); }
-	  }
-	}
-
-	var dfs$1 = dfs_1;
-
-	var postorder_1 = postorder;
-
-	function postorder(g, vs) {
-	  return dfs$1(g, vs, "post");
-	}
-
-	var dfs = dfs_1;
-
-	var preorder_1 = preorder;
-
-	function preorder(g, vs) {
-	  return dfs(g, vs, "pre");
-	}
-
-	var _ = lodash_1;
-	var Graph = graph;
-	var PriorityQueue = priorityQueue;
-
-	var prim_1 = prim;
-
-	function prim(g, weightFunc) {
-	  var result = new Graph();
-	  var parents = {};
-	  var pq = new PriorityQueue();
-	  var v;
-
-	  function updateNeighbors(edge) {
-	    var w = edge.v === v ? edge.w : edge.v;
-	    var pri = pq.priority(w);
-	    if (pri !== undefined) {
-	      var edgeWeight = weightFunc(edge);
-	      if (edgeWeight < pri) {
-	        parents[w] = v;
-	        pq.decrease(w, edgeWeight);
-	      }
-	    }
-	  }
-
-	  if (g.nodeCount() === 0) {
-	    return result;
-	  }
-
-	  _.each(g.nodes(), function(v) {
-	    pq.add(v, Number.POSITIVE_INFINITY);
-	    result.setNode(v);
-	  });
-
-	  // Start from an arbitrary node
-	  pq.decrease(g.nodes()[0], 0);
-
-	  var init = false;
-	  while (pq.size() > 0) {
-	    v = pq.removeMin();
-	    if (_.has(parents, v)) {
-	      result.setEdge(v, parents[v]);
-	    } else if (init) {
-	      throw new Error("Input graph is not connected: " + g);
-	    } else {
-	      init = true;
-	    }
-
-	    g.nodeEdges(v).forEach(updateNeighbors);
-	  }
-
-	  return result;
-	}
-
-	var alg = {
-	  components: components_1,
-	  dijkstra: dijkstra_1,
-	  dijkstraAll: dijkstraAll_1,
-	  findCycles: findCycles_1,
-	  floydWarshall: floydWarshall_1,
-	  isAcyclic: isAcyclic_1,
-	  postorder: postorder_1,
-	  preorder: preorder_1,
-	  prim: prim_1,
-	  tarjan: tarjan_1,
-	  topsort: topsort_1
-	};
 
 	/**
 	 * Copyright (c) 2014, Chris Pettitt
@@ -8313,14 +8466,24 @@ var Solver = (function (exports) {
 	 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 	 */
 
-	var lib = lib$1;
+	var graphlib;
+	var hasRequiredGraphlib;
 
-	var graphlib = {
-	  Graph: lib.Graph,
-	  json: json,
-	  alg: alg,
-	  version: lib.version
-	};
+	function requireGraphlib () {
+		if (hasRequiredGraphlib) return graphlib;
+		hasRequiredGraphlib = 1;
+		var lib = requireLib();
+
+		graphlib = {
+		  Graph: lib.Graph,
+		  json: requireJson(),
+		  alg: requireAlg(),
+		  version: lib.version
+		};
+		return graphlib;
+	}
+
+	var graphlibExports = requireGraphlib();
 
 	/*****************************************************************************
 	 * Copyright (c) 2023 Stephan Spengler
@@ -8329,7 +8492,7 @@ var Solver = (function (exports) {
 	 * under the GNU General Public License version 3.
 	 *****************************************************************************/
 	function optimise({ nodes, edges, layers, timeout }) {
-	    const graph = new graphlib.Graph();
+	    const graph = new graphlibExports.Graph();
 	    nodes.forEach(node => graph.setNode(node));
 	    edges.forEach(edge => graph.setEdge(edge.v, edge.w));
 	    const start = Date.now();
