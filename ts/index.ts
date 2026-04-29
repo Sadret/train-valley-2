@@ -148,11 +148,7 @@ $(() => {
         div.css("left", `${x}px`);
         div.css("top", `${y}px`);
 
-        div.find(".icon").off("click").on("click", function (event) {
-            if (!event.shiftKey && !event.ctrlKey)
-                div.hide();
-            callback($(this).data("resource"));
-        });
+        div.find(".icon").off("click").on("click", function () { callback($(this).data("resource")); });
 
         div.show();
     }
