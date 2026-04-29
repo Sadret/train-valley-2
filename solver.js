@@ -1745,12 +1745,12 @@ var Solver = (function (exports) {
 	function requireIsBuffer () {
 		if (hasRequiredIsBuffer) return isBuffer.exports;
 		hasRequiredIsBuffer = 1;
-		(function (module, exports) {
+		(function (module, exports$1) {
 			var root = require_root(),
 			    stubFalse = requireStubFalse();
 
 			/** Detect free variable `exports`. */
-			var freeExports = exports && !exports.nodeType && exports;
+			var freeExports = exports$1 && !exports$1.nodeType && exports$1;
 
 			/** Detect free variable `module`. */
 			var freeModule = freeExports && 'object' == 'object' && module && !module.nodeType && module;
@@ -1970,11 +1970,11 @@ var Solver = (function (exports) {
 	function require_nodeUtil () {
 		if (hasRequired_nodeUtil) return _nodeUtil.exports;
 		hasRequired_nodeUtil = 1;
-		(function (module, exports) {
+		(function (module, exports$1) {
 			var freeGlobal = require_freeGlobal();
 
 			/** Detect free variable `exports`. */
-			var freeExports = exports && !exports.nodeType && exports;
+			var freeExports = exports$1 && !exports$1.nodeType && exports$1;
 
 			/** Detect free variable `module`. */
 			var freeModule = freeExports && 'object' == 'object' && module && !module.nodeType && module;
@@ -2468,11 +2468,11 @@ var Solver = (function (exports) {
 	function require_cloneBuffer () {
 		if (hasRequired_cloneBuffer) return _cloneBuffer.exports;
 		hasRequired_cloneBuffer = 1;
-		(function (module, exports) {
+		(function (module, exports$1) {
 			var root = require_root();
 
 			/** Detect free variable `exports`. */
-			var freeExports = exports && !exports.nodeType && exports;
+			var freeExports = exports$1 && !exports$1.nodeType && exports$1;
 
 			/** Detect free variable `module`. */
 			var freeModule = freeExports && 'object' == 'object' && module && !module.nodeType && module;
@@ -5095,9 +5095,6 @@ var Solver = (function (exports) {
 		    isArray = requireIsArray(),
 		    isSymbol = requireIsSymbol();
 
-		/** Used as references for various `Number` constants. */
-		var INFINITY = 1 / 0;
-
 		/** Used to convert symbols to primitives and strings. */
 		var symbolProto = Symbol ? Symbol.prototype : undefined,
 		    symbolToString = symbolProto ? symbolProto.toString : undefined;
@@ -5123,7 +5120,7 @@ var Solver = (function (exports) {
 		    return symbolToString ? symbolToString.call(value) : '';
 		  }
 		  var result = (value + '');
-		  return (result == '0' && (1 / value) == -INFINITY) ? '-0' : result;
+		  return (result == '0' && (1 / value) == -Infinity) ? '-0' : result;
 		}
 
 		_baseToString = baseToString;
@@ -5205,9 +5202,6 @@ var Solver = (function (exports) {
 		hasRequired_toKey = 1;
 		var isSymbol = requireIsSymbol();
 
-		/** Used as references for various `Number` constants. */
-		var INFINITY = 1 / 0;
-
 		/**
 		 * Converts `value` to a string key if it's not a string or symbol.
 		 *
@@ -5220,7 +5214,7 @@ var Solver = (function (exports) {
 		    return value;
 		  }
 		  var result = (value + '');
-		  return (result == '0' && (1 / value) == -INFINITY) ? '-0' : result;
+		  return (result == '0' && (1 / value) == -Infinity) ? '-0' : result;
 		}
 
 		_toKey = toKey;
