@@ -61,27 +61,3 @@ export function text(cx: number, cy: number, content: string, clazz = ""): SVGTe
     text.textContent = content;
     return text;
 }
-
-// export function triangle(cx: number, cy: number, width: number, r: number, color: string, clazz = "") {
-//     const height = Math.sqrt(3) / 2 * width;
-//
-//     const points = [
-//         [cx - width / 2, cy + height / 3],
-//         [cx, cy - height / 3 * 2],
-//         [cx + width / 2, cy + height / 3],
-//     ];
-//
-//     const triangle = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-//     triangle.setAttribute("class", clazz);
-//     triangle.setAttribute("points", points.map(pt => pt.join(",")).join(" "));
-//     triangle.setAttribute("fill", color);
-//     triangle.setAttribute("stroke", color);
-//     triangle.setAttribute("stroke-width", `${r}`);
-//     triangle.setAttribute("stroke-linejoin", "round"); // css?
-//
-//     return triangle;
-// }
-//
-// const s = svg();
-// s.appendChild(triangle(100, 100, 100, 50, "orange", "outer"));
-// s.appendChild(triangle(100, 100, 100, 40, "yellow", "inner"));
