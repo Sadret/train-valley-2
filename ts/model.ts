@@ -10,8 +10,8 @@ import * as graphlib from "graphlib";
 import * as layout from "./layout";
 import * as svg from "./svg";
 
-import { FactoryDesc, Resource as ResourceType } from "./data";
-import { Graph as GenericGraph, Path, Pos } from "./types";
+import { type FactoryDesc, type Resource as ResourceType } from "./data";
+import { type DisplayMode, type Graph as GenericGraph, type Path, type Pos, type TrainLength } from "./types";
 
 type Node = {
     amount: number;
@@ -20,6 +20,12 @@ type Node = {
 type Graph = GenericGraph<Pos & Node, Path>;
 
 export type Role = "input" | "output";
+
+type DisplaySettings = {
+    mode: DisplayMode;
+    primary: TrainLength | null;
+    secondary: TrainLength | null;
+};
 
 class Resource {
     public readonly type: ResourceType;
@@ -72,9 +78,9 @@ class Resource {
         this.baseAmount = amount;
     }
 
-    public updateAmount(mode: number): void {
+    public updateAmount(settings: DisplaySettings): void {
         const amount = this.graph.node(this.type).amount;
-        const text = this.getText(amount, mode);
+        const text = this.getText(amount, settings);
 
         this.text.textContent = text;
         const width = this.text.getComputedTextLength() + 10;
@@ -83,30 +89,31 @@ class Resource {
         this.rect.setAttribute("width", `${width}`);
     }
 
-    private getText(amount: number, mode: number): string {
+    private getText(amount: number, settings: DisplaySettings): string {
         if (amount === 0)
             return "0";
 
-        if (mode === 0)
+        if (!settings.primary || settings.mode === "total")
             return String(amount);
 
-        const t1 = mode + 1;
-        const t2 = mode + 2;
+        const { n, m, r } = solveMaxN(settings.primary, settings.secondary, amount);
 
-        const a2 = amount % t1;
-        const a1 = (amount - t2 * a2) / t1;
-
-        if (a1 < 0)
-            return `${amount}: ${(amount - a2) / t1}|0 +${a2}`;
-        else
-            return `${amount}: ${a1}|${a2}`;
+        let result = "";
+        if (settings.mode === "both")
+            result += `${amount}: `;
+        result += n;
+        if (settings.secondary)
+            result += `|${m}`;
+        if (r)
+            result += ` +${r}`;
+        return result;
     }
 }
 
 export class Factory {
     private static count: number = 0;
 
-    private readonly id = `f${Factory.count++}`;
+    private readonly id = `f${Factory.count++} `;
     private readonly graph: Graph;
     private readonly svg: SVGSVGElement;
     private readonly people: SVGSVGElement;
@@ -148,8 +155,8 @@ export class Factory {
 
     public updateLayout(): void {
         const node = this.graph.node(this.id);
-        this.svg.setAttribute("x", `${node.x}`);
-        this.svg.setAttribute("y", `${node.y}`);
+        this.svg.setAttribute("x", `${node.x} `);
+        this.svg.setAttribute("y", `${node.y} `);
     }
 
     public addInput(resource: ResourceType): void {
@@ -185,8 +192,13 @@ export class Model {
     private readonly resources: Map<ResourceType, Resource> = new Map();
 
     private order: string[] | undefined = undefined;
-    private mode: number = 0;
     private terminateWorker = () => { };
+
+    private display: DisplaySettings = {
+        mode: "both",
+        primary: null,
+        secondary: null,
+    };
 
     public constructor(root: HTMLElement) {
         this.graph = new graphlib.Graph();
@@ -199,9 +211,9 @@ export class Model {
 
     public onResourceDelete(_resource: ResourceType) { };
 
-    public setMode(mode: number): void {
-        this.mode = mode;
-        this.resources.forEach(resource => resource.updateAmount(this.mode));
+    public setDisplay<K extends keyof DisplaySettings>(key: K, value: DisplaySettings[K]): void {
+        this.display[key] = value;
+        this.resources.forEach(resource => resource.updateAmount(this.display));
     }
 
     public addFactory(desc: FactoryDesc): Factory {
@@ -249,12 +261,12 @@ export class Model {
     }
 
     public setAmount(resource: ResourceType, amount: number): void {
-        this.resources.get(resource) ?.setBaseAmount(amount);
+        this.resources.get(resource)?.setBaseAmount(amount);
         this.updateAmounts();
     }
 
     private updateAmounts(): void {
-        this.order ?.forEach(node => {
+        this.order?.forEach(node => {
             const label = this.graph.node(node);
             const preds = this.graph.successors(node) || [];
             const amounts = preds.map(pre => this.graph.node(pre).amount);
@@ -265,7 +277,7 @@ export class Model {
                 case "resource":
                     const resource = this.resources.get(node as ResourceType) as Resource;
                     label.amount = resource.getBaseAmount() + amounts.reduce((acc, curr) => acc + curr, 0);
-                    resource.updateAmount(this.mode);
+                    resource.updateAmount(this.display);
                     break;
             }
         });
@@ -340,4 +352,62 @@ export class Model {
             this.order = undefined;
         }
     }
+}
+
+function gcd(a: number, b: number): number {
+    while (b !== 0)
+        [a, b] = [b, a % b];
+    return a;
+}
+
+function egcd(a: number, b: number): [number, number, number] {
+    if (b === 0) return [a, 1, 0];
+    const [g, x1, y1] = egcd(b, a % b);
+    return [g, y1, x1 - Math.floor(a / b) * y1];
+}
+
+// modular inverse of a mod m (assumes gcd(a,m)=1)
+function modInv(a: number, m: number): number {
+    const [g, x] = egcd(a, m);
+    if (g !== 1)
+        throw new Error(`gcd of ${a} and ${m} must be 1`);
+    return ((x % m) + m) % m;
+}
+
+// finds naturals n and m such that na + mb = c
+// or na + r = c if no such n and m exist
+// maximises n in both cases
+function solveMaxN(a: number | null, b: number | null, c: number): { n: number, m: number, r: number } {
+    if (a === null)
+        return { n: 0, m: 0, r: c };
+
+    if (b !== null && b !== a) {
+        const d = gcd(a, b);
+
+        // exact solution
+        if (c % d === 0) {
+            const a1 = a / d;
+            const b1 = b / d;
+            const c1 = c / d;
+
+            const inv = modInv(a1, b1);
+
+            const nMin = (inv * c1) % b1;
+            const nMax = Math.floor(c / a);
+
+            // shift to largest valid solution
+            const k = Math.floor((nMax - nMin) / b1);
+            const n = nMin + k * b1;
+            const m = (c - a * n) / b;
+
+            if (m >= 0 && n >= 0)
+                return { n, m, r: 0 };
+        }
+    }
+
+    // no exact solution
+    const n = Math.floor(c / a);
+    const r = c - a * n;
+
+    return { n, m: 0, r };
 }

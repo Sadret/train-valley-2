@@ -12,7 +12,8 @@ body {
 	gap: 1rem;
 }
 
-#left, #right {
+#left,
+#right {
 	flex: 1 0 auto;
 	position: relative;
 }
@@ -46,6 +47,11 @@ body {
 	position: absolute;
 	top: 0;
 	right: 0;
+	display: flex;
+	align-items: flex-start;
+}
+
+#train-select>div {
 	background-color: #FFD157;
 	border: 2px solid rgba(0, 0, 0, 0.5);
 	border-radius: 10px;
@@ -56,6 +62,23 @@ body {
 	font-weight: bold;
 	width: 3em;
 	text-align: center;
+}
+
+#train-select>#mode {
+	width: 5em;
+}
+
+#train-select>div>div {
+	display: none;
+}
+
+.active,
+#train-select>div:hover>div {
+	display: block !important;
+}
+
+#train-select>div>div:hover {
+	background-color: chocolate;
 }
 
 #factory-add {
@@ -109,7 +132,8 @@ body {
 	gap: 0.5rem;
 }
 
-.input, .output {
+.input,
+.output {
 	flex: 1 0 0;
 	justify-content: space-between;
 }
@@ -143,7 +167,8 @@ body {
 	cursor: pointer;
 }
 
-.group:not(:last-child), #temp>:not(:last-child) {
+.group:not(:last-child),
+#temp>:not(:last-child) {
 	border-bottom: 1px solid black;
 }
 
@@ -214,7 +239,8 @@ svg {
 	overflow: auto;
 }
 
-circle, rect {
+circle,
+rect {
 	fill: #CBCBCB;
 	stroke: #000;
 	stroke-opacity: 0.5;

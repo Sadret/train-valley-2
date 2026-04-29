@@ -5,8 +5,8 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import { Factory, Model, Role } from "./model";
 import { Resource, groups, presets } from "./data";
+import { Factory, Model, Role } from "./model";
 
 import $ from "jquery";
 
@@ -39,22 +39,30 @@ $(() => {
                 )
             )
         )
-    ).on("mouseleave", function() { $(this).hide() });
+    ).on("mouseleave", function () { $(this).hide() });
 
-    $("#train-select").data("mode", 0).on("click", function() {
-        const mode = ($(this).data("mode") + 1) % 6;
-        $(this).data("mode", mode);
-        if (mode)
-            $(this).text(`X: ${mode + 1}|${mode + 2}`);
-        else
-            $(this).text("X");
-        model.setMode(mode);
-    });
+    // #train-select
+    ([["both", "XX: X|X"], ["total", "XX"], ["trains", "X|X"]] as const).forEach(([mode, text]) =>
+        $("#mode").append($("<div>").text(text).addClass(mode === "both" ? "active" : "").on("click", function () {
+            model.setDisplay("mode", mode);
+            $("#mode>div").removeClass("active");
+            $(this).addClass("active");
+        }))
+    );
+    (["primary", "secondary"] as const).forEach(id =>
+        ([null, 2, 3, 4, 5, 6, 7] as const).forEach(length =>
+            $(`#${id}`).append($("<div>").text(length ?? "-").addClass(length ? "" : "active").on("click", function () {
+                model.setDisplay(id, length);
+                $(`#${id}>div`).removeClass("active");
+                $(this).addClass("active");
+            }))
+        )
+    );
 
     $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
 
     function createSpinnerDiv(resource: Resource, step: number): JQuery<HTMLElement> {
-        return $("<div>", { class: "icon button spinner" }).on("click", function() {
+        return $("<div>", { class: "icon button spinner" }).on("click", function () {
             const el = $(this).parent().find(".number");
             const amount = Math.max((Number(el.text()) || 0) + step, 0);
             el.text(amount);
@@ -70,7 +78,7 @@ $(() => {
         ).data(
             "resource", resource
         ).on(
-            "click", function() {
+            "click", function () {
                 $(this).remove();
                 model.removeResource(factory, resource, role);
             }
@@ -84,7 +92,7 @@ $(() => {
             class: "factory box",
         }).appendTo($("#factories")).append(
             $("<div>", { class: "input flex" }).append(
-                $("<div>", { class: "icon button plus" }).on("click", function(event) {
+                $("<div>", { class: "icon button plus" }).on("click", function (event) {
                     selectResource(event, resource =>
                         $(this).parents(".input").find(".resources").append(
                             createResourceDiv(factory, resource, "input", true)
@@ -99,7 +107,7 @@ $(() => {
             $("<div>", { class: "flex" }).append(
                 $("<div>", { class: "people icon toggle" }).css(
                     "background-image", `url("images/people.png")`
-                ).on("click", function() {
+                ).on("click", function () {
                     $(this).toggleClass("off");
                     factory.setNeedsPeople(!$(this).hasClass("off"));
                 }),
@@ -107,7 +115,7 @@ $(() => {
                     class: `electricity icon toggle${preset.needsPower ? "" : " off"}`,
                 }).css(
                     "background-image", `url("images/electricity.png")`
-                ).on("click", function() {
+                ).on("click", function () {
                     $(this).toggleClass("off");
                     factory.setNeedsPower(!$(this).hasClass("off"));
                 }),
@@ -117,7 +125,7 @@ $(() => {
                 $("<div>", { class: "resources flex" }).append(
                     preset.outputs.map(resource => createResourceDiv(factory, resource, "output", false))
                 ),
-                $("<div>", { class: "icon button plus" }).on("click", function(event) {
+                $("<div>", { class: "icon button plus" }).on("click", function (event) {
                     selectResource(event, resource =>
                         $(this).parents(".output").find(".resources").append(
                             createResourceDiv(factory, resource, "output", true)
@@ -140,7 +148,7 @@ $(() => {
         div.css("left", `${x}px`);
         div.css("top", `${y}px`);
 
-        div.find(".icon").off("click").on("click", function(event) {
+        div.find(".icon").off("click").on("click", function (event) {
             if (!event.shiftKey && !event.ctrlKey)
                 div.hide();
             callback($(this).data("resource"));

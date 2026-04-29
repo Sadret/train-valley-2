@@ -7,7 +7,7 @@
 
 import { Edge } from "graphlib";
 
-export interface Graph<N=void, E=void> {
+export interface Graph<N = void, E = void> {
     setGraph(label: any): Graph<N, E>;
 
     setNode(name: string, label: N): Graph<N, E>;
@@ -47,3 +47,6 @@ export type Result = {
     layout: Layout;
     badness: number;
 };
+
+export type TrainLength = 2 | 3 | 4 | 5 | 6 | 7;
+export type DisplayMode = "both" | "total" | "trains";
