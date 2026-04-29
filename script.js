@@ -14685,6 +14685,37 @@
 	        needsPeople: true,
 	        needsPower: false,
 	    },
+	    // JAPANESE TRAILS
+	    ramen: {
+	        inputs: [],
+	        outputs: ["ramen"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
+	    manga: {
+	        inputs: [],
+	        outputs: ["manga"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
+	    ice_cream: {
+	        inputs: [],
+	        outputs: ["ice_cream"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
+	    fireworks: {
+	        inputs: [],
+	        outputs: ["fireworks"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
+	    consoles: {
+	        inputs: [],
+	        outputs: ["consoles"],
+	        needsPeople: true,
+	        needsPower: false,
+	    },
 	};
 	const groups = [
 	    // MINING
@@ -14820,6 +14851,14 @@
 	        "player_log",
 	        "soup",
 	    ],
+	    // JAPANESE TRAILS
+	    [
+	        "ramen",
+	        "manga",
+	        "ice_cream",
+	        "fireworks",
+	        "consoles",
+	    ]
 	];
 
 	var jquery$1 = {exports: {}};

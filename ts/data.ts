@@ -124,7 +124,14 @@ export type Resource =
     "mirrors" |
     "paper_clips" |
     "player_log" |
-    "soup";
+    "soup" |
+
+    // JAPANESE TRAILS
+    "ramen" |
+    "manga" |
+    "ice_cream" |
+    "fireworks" |
+    "consoles";
 
 export type FactoryDesc = {
     inputs: Resource[];
@@ -739,6 +746,38 @@ export const presets: { [K in Resource]: FactoryDesc } = {
         needsPeople: true,
         needsPower: false,
     },
+
+    // JAPANESE TRAILS
+    ramen: {
+        inputs: [],
+        outputs: ["ramen"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    manga: {
+        inputs: [],
+        outputs: ["manga"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    ice_cream: {
+        inputs: [],
+        outputs: ["ice_cream"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    fireworks: {
+        inputs: [],
+        outputs: ["fireworks"],
+        needsPeople: true,
+        needsPower: false,
+    },
+    consoles: {
+        inputs: [],
+        outputs: ["consoles"],
+        needsPeople: true,
+        needsPower: false,
+    },
 };
 
 export const groups: Resource[][] = [
@@ -886,4 +925,13 @@ export const groups: Resource[][] = [
         "player_log",
         "soup",
     ],
+
+    // JAPANESE TRAILS
+    [
+        "ramen",
+        "manga",
+        "ice_cream",
+        "fireworks",
+        "consoles",
+    ]
 ];
