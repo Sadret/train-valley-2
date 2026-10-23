@@ -14556,29 +14556,6 @@
         text.textContent = content;
         return text;
     }
-    // export function triangle(cx: number, cy: number, width: number, r: number, color: string, clazz = "") {
-    //     const height = Math.sqrt(3) / 2 * width;
-    //
-    //     const points = [
-    //         [cx - width / 2, cy + height / 3],
-    //         [cx, cy - height / 3 * 2],
-    //         [cx + width / 2, cy + height / 3],
-    //     ];
-    //
-    //     const triangle = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-    //     triangle.setAttribute("class", clazz);
-    //     triangle.setAttribute("points", points.map(pt => pt.join(",")).join(" "));
-    //     triangle.setAttribute("fill", color);
-    //     triangle.setAttribute("stroke", color);
-    //     triangle.setAttribute("stroke-width", `${r}`);
-    //     triangle.setAttribute("stroke-linejoin", "round"); // css?
-    //
-    //     return triangle;
-    // }
-    //
-    // const s = svg();
-    // s.appendChild(triangle(100, 100, 100, 50, "orange", "outer"));
-    // s.appendChild(triangle(100, 100, 100, 40, "yellow", "inner"));
 
     /*****************************************************************************
      * Copyright (c) 2023 Stephan Spengler
@@ -24588,7 +24565,25 @@
             jQuery(`#${id}>div`).removeClass("active");
             jQuery(this).addClass("active");
         }))));
-        jQuery("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
+        jQuery("#factory-add").addClass("add").on("click", event => selectResource(event, resource => addFactory(presets[resource])));
+        // factories and amounts passed in the url, e.g. by python/read_memory.py
+        const isResource = (name) => presets.hasOwnProperty(name);
+        const params = new URLSearchParams(location.search);
+        const factories = params.get("factories");
+        (factories ? JSON.parse(factories) : []).forEach(desc => {
+            const outputs = desc.outputs.filter(isResource);
+            if (outputs.length > 0)
+                addFactory({ inputs: desc.inputs.filter(isResource), outputs, needsPeople: desc.needsPeople, needsPower: desc.needsPower });
+        });
+        // only resources of the factories have a row to set the amount in
+        const amounts = JSON.parse(params.get("amounts") || "{}");
+        Object.keys(amounts).filter(isResource).forEach(resource => {
+            const row = jQuery("#resources").find(`.${resource}`);
+            if (row.length) {
+                row.find(".number").text(amounts[resource]);
+                model.setAmount(resource, amounts[resource]);
+            }
+        });
         function createSpinnerDiv(resource, step) {
             return jQuery("<div>", { class: "icon button spinner" }).on("click", function () {
                 const el = jQuery(this).parent().find(".number");
@@ -24612,14 +24607,15 @@
                     model.removeResource(factory, resource, role);
             });
         }
-        function addFactory(resource) {
-            const preset = presets[resource];
+        function addFactory(preset) {
             const factory = model.addFactory(preset);
             jQuery("<div>", {
                 class: "factory box",
             }).appendTo(jQuery("#factories")).append(jQuery("<div>", { class: "input flex" }).append(jQuery("<div>", { class: "icon button plus" }).on("click", function (event) {
                 selectResource(event, resource => jQuery(this).parents(".input").find(".resources").append(createResourceDiv(factory, resource, "input", true)));
-            }), jQuery("<div>", { class: "resources flex" }).append(preset.inputs.map(resource => createResourceDiv(factory, resource, "input", false)))), jQuery("<div>", { class: "separator" }), jQuery("<div>", { class: "flex" }).append(jQuery("<div>", { class: "people icon toggle" }).css("background-image", `url("images/people.png")`).on("click", function () {
+            }), jQuery("<div>", { class: "resources flex" }).append(preset.inputs.map(resource => createResourceDiv(factory, resource, "input", false)))), jQuery("<div>", { class: "separator" }), jQuery("<div>", { class: "flex" }).append(jQuery("<div>", {
+                class: `people icon toggle${preset.needsPeople ? "" : " off"}`,
+            }).css("background-image", `url("images/people.png")`).on("click", function () {
                 jQuery(this).toggleClass("off");
                 factory.setNeedsPeople(!jQuery(this).hasClass("off"));
             }), jQuery("<div>", {

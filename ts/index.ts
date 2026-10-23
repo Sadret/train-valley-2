@@ -5,7 +5,7 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import { Resource, groups, presets } from "./data";
+import { FactoryDesc, Resource, groups, presets } from "./data";
 import { Factory, Model, Role } from "./model";
 
 import $ from "jquery";
@@ -59,7 +59,26 @@ $(() => {
         )
     );
 
-    $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
+    $("#factory-add").addClass("add").on("click", event => selectResource(event, resource => addFactory(presets[resource])));
+
+    // factories and amounts passed in the url, e.g. by python/read_memory.py
+    const isResource = (name: string): name is Resource => presets.hasOwnProperty(name);
+    const params = new URLSearchParams(location.search);
+    const factories = params.get("factories");
+    (factories ? JSON.parse(factories) as { inputs: string[], outputs: string[], needsPeople: boolean, needsPower: boolean }[] : []).forEach(desc => {
+        const outputs = desc.outputs.filter(isResource);
+        if (outputs.length > 0)
+            addFactory({ inputs: desc.inputs.filter(isResource), outputs, needsPeople: desc.needsPeople, needsPower: desc.needsPower });
+    });
+    // only resources of the factories have a row to set the amount in
+    const amounts = JSON.parse(params.get("amounts") || "{}") as { [resource: string]: number };
+    Object.keys(amounts).filter(isResource).forEach(resource => {
+        const row = $("#resources").find(`.${resource}`);
+        if (row.length) {
+            row.find(".number").text(amounts[resource]);
+            model.setAmount(resource, amounts[resource]);
+        }
+    });
 
     function createSpinnerDiv(resource: Resource, step: number): JQuery<HTMLElement> {
         return $("<div>", { class: "icon button spinner" }).on("click", function () {
@@ -91,8 +110,7 @@ $(() => {
         );
     }
 
-    function addFactory(resource: Resource) {
-        const preset = presets[resource];
+    function addFactory(preset: FactoryDesc) {
         const factory = model.addFactory(preset);
         $("<div>", {
             class: "factory box",
@@ -111,7 +129,9 @@ $(() => {
             ),
             $("<div>", { class: "separator" }),
             $("<div>", { class: "flex" }).append(
-                $("<div>", { class: "people icon toggle" }).css(
+                $("<div>", {
+                    class: `people icon toggle${preset.needsPeople ? "" : " off"}`,
+                }).css(
                     "background-image", `url("images/people.png")`
                 ).on("click", function () {
                     $(this).toggleClass("off");
