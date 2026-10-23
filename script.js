@@ -24601,8 +24601,15 @@
             if (updateModel)
                 model.addResource(factory, resource, role);
             return jQuery("<div>", { class: "icon toggle" }).css("background-image", `url("images/${resource}.png")`).data("resource", resource).on("click", function () {
+                const resources = jQuery(this).parent();
                 jQuery(this).remove();
-                model.removeResource(factory, resource, role);
+                if (role === "output" && resources.children().length === 0) {
+                    // a factory without outputs is removed completely
+                    resources.closest(".factory").remove();
+                    model.removeFactory(factory);
+                }
+                else
+                    model.removeResource(factory, resource, role);
             });
         }
         function addFactory(resource) {
