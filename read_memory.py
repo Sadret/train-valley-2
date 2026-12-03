@@ -22,13 +22,14 @@ found by name and none of their offsets are hard-coded, only those of Mono's
 structures, which depend on the Unity version (2021.3, 64 bit).
 
 The web app's restrictions apply: only factories are kept (plain ones,
-markets, decompositors and those with level specific requirements), not
-cities (no inputs, only people as output) or storage (one input, the same as
-the only output). People as input becomes the factory's "needs people" flag,
-electricity its "needs power" flag; as outputs they are left out, e.g. the
-people of a decompositor. Factories with resources the app does not know are
-skipped. Amounts are the sums over all quests, and only those of resources of
-the factories are passed on.
+markets, decompositors, colour stations and those with level specific
+requirements), not cities (no inputs, only people as output), storage (one
+input, the same as the only output) or colour sources (no inputs, only
+colours as outputs, e.g. colour stations). People as input becomes the factory's
+"needs people" flag, electricity its "needs power" flag; as outputs they are
+left out, e.g. the people of a decompositor. Factories with resources the app
+does not know are skipped. Amounts are the sums over all quests, and only
+those of resources of the factories are passed on.
 
 Usage:
   python read_memory.py [--json level.json] [--print | --app-url URL]
@@ -82,14 +83,15 @@ STRING_LENGTH, STRING_CHARS = 0x10, 0x14
 ARRAY_LENGTH, ARRAY_DATA = 0x18, 0x20
 
 # Shared.Model.ResourceType by value, named as the web app's resources and
-# icons; workers are "people", the colours are those of colour trains.
+# icons; workers are "people", the colours are lettered colour badges that
+# colour stations produce.
 RESOURCES = [
     "airplanes", "boards", "bricks", "building_materials", "canned_goods", "natural_rubber", "car", "coal",
     "computers", "copper_ingots", "copper_ore", "jewelry", "appliances", "fuel", "furniture", "glass",
     "gold_ingots", "gold_ore", "goods", "grain", "tools", "iron_ore", "cattle", "machine_tools", "microchips",
     "oil", "people", "polymers", "rockets", "processed_rubber", "sand", "steel_slabs", "steel_plates", "uranium",
     "wire", "logs", "electricity", "glue", "paper", "books", "engineers", "bonds", "dynamite", "money",
-    "color_a", "color_b", "color_c", "color_d", "color_e", "color_f", "color_g", "color_h", "candy",
+    "colour_a", "colour_b", "colour_c", "colour_d", "colour_e", "colour_f", "colour_g", "colour_h", "candy",
     "chocolate", "christmas_tree", "present", "teddy_bears", "toys", "bats", "pumpkin", "spider",
     "black_potion", "blue_potion", "green_potion", "red_potion", "violet_potion", "yellow_potion", "tank",
     "buses", "vans", "truck", "diamonds", "kimberlite", "fish", "torch", "potato", "buggy", "cyber_crystal",
@@ -104,12 +106,12 @@ RESOURCES = [
 MECHANICS = [
     "none", "long non-controllable train", "customs", "market", "exploding mountain", "kings cross", "hogwarts",
     "ushuaia", "paid drive-through", "one-way drive-through", "embargo station", "custom requirements",
-    "color station", "decompositor", "warehouse", "counted drive-through", "fast track", "gates",
+    "colour station", "decompositor", "warehouse", "counted drive-through", "fast track", "gates",
     "incremental paid drive-through", "time freeze", "booster", "short non-controllable train",
     "cloning facility",
 ]
 HYPERLOOP = 0x1000
-FACTORY_MECHANICS = {"none", "custom requirements", "market", "decompositor"}
+FACTORY_MECHANICS = {"none", "custom requirements", "market", "decompositor", "colour station"}
 FLAGS = ("people", "electricity")  # what factories need, not resources in the web app
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -425,6 +427,8 @@ def to_presets(productions, resources):
             reason = "city"
         elif len(all_inputs) == 1 and all_inputs == all_outputs:
             reason = "storage"
+        elif not all_inputs and all(r.startswith("colour_") for r in all_outputs):
+            reason = "colour source"
         elif not outputs:
             reason = f"produces only {', '.join(all_outputs)}"
         elif unknown:

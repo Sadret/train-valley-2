@@ -627,6 +627,55 @@
             needsPeople: true,
             needsPower: false,
         },
+        // COLOURS
+        colour_a: {
+            inputs: [],
+            outputs: ["colour_a"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_b: {
+            inputs: [],
+            outputs: ["colour_b"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_c: {
+            inputs: [],
+            outputs: ["colour_c"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_d: {
+            inputs: [],
+            outputs: ["colour_d"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_e: {
+            inputs: [],
+            outputs: ["colour_e"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_f: {
+            inputs: [],
+            outputs: ["colour_f"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_g: {
+            inputs: [],
+            outputs: ["colour_g"],
+            needsPeople: false,
+            needsPower: false,
+        },
+        colour_h: {
+            inputs: [],
+            outputs: ["colour_h"],
+            needsPeople: false,
+            needsPower: false,
+        },
     };
     const groups = [
         // MINING
@@ -769,7 +818,18 @@
             "ice_cream",
             "fireworks",
             "consoles",
-        ]
+        ],
+        // COLOURS
+        [
+            "colour_a",
+            "colour_b",
+            "colour_c",
+            "colour_d",
+            "colour_e",
+            "colour_f",
+            "colour_g",
+            "colour_h",
+        ],
     ];
 
     var commonjsGlobal = typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : typeof self !== 'undefined' ? self : {};

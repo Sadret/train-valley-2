@@ -131,7 +131,17 @@ export type Resource =
     "manga" |
     "ice_cream" |
     "fireworks" |
-    "consoles";
+    "consoles" |
+
+    // COLOURS
+    "colour_a" |
+    "colour_b" |
+    "colour_c" |
+    "colour_d" |
+    "colour_e" |
+    "colour_f" |
+    "colour_g" |
+    "colour_h";
 
 export type FactoryDesc = {
     inputs: Resource[];
@@ -778,6 +788,56 @@ export const presets: { [K in Resource]: FactoryDesc } = {
         needsPeople: true,
         needsPower: false,
     },
+
+    // COLOURS
+    colour_a: {
+        inputs: [],
+        outputs: ["colour_a"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_b: {
+        inputs: [],
+        outputs: ["colour_b"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_c: {
+        inputs: [],
+        outputs: ["colour_c"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_d: {
+        inputs: [],
+        outputs: ["colour_d"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_e: {
+        inputs: [],
+        outputs: ["colour_e"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_f: {
+        inputs: [],
+        outputs: ["colour_f"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_g: {
+        inputs: [],
+        outputs: ["colour_g"],
+        needsPeople: false,
+        needsPower: false,
+    },
+    colour_h: {
+        inputs: [],
+        outputs: ["colour_h"],
+        needsPeople: false,
+        needsPower: false,
+    },
 };
 
 export const groups: Resource[][] = [
@@ -933,5 +993,17 @@ export const groups: Resource[][] = [
         "ice_cream",
         "fireworks",
         "consoles",
-    ]
+    ],
+
+    // COLOURS
+    [
+        "colour_a",
+        "colour_b",
+        "colour_c",
+        "colour_d",
+        "colour_e",
+        "colour_f",
+        "colour_g",
+        "colour_h",
+    ],
 ];
