@@ -1,0 +1,1 @@
+python read_memory.py --app-url "https://sadret.github.io/train-valley-2/"

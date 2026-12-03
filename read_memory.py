@@ -47,7 +47,7 @@ from ctypes import wintypes
 from pathlib import Path
 from urllib.parse import urlencode
 
-APP_DIR = Path(__file__).resolve().parent.parent
+APP_DIR = Path(__file__).resolve().parent
 EXE = "TrainValley2.exe"
 MONO_DLL = "mono-2.0-bdwgc.dll"
 ASSEMBLY = "Assembly-CSharp"

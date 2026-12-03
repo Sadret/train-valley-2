@@ -61,7 +61,7 @@ $(() => {
 
     $("#factory-add").addClass("add").on("click", event => selectResource(event, resource => addFactory(presets[resource])));
 
-    // factories and amounts passed in the url, e.g. by python/read_memory.py
+    // factories and amounts passed in the url, e.g. by read_memory.py
     const isResource = (name: string): name is Resource => presets.hasOwnProperty(name);
     const params = new URLSearchParams(location.search);
     const factories = params.get("factories");
