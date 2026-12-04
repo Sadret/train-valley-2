@@ -6,9 +6,10 @@ Plan the production chains of a Train Valley 2 level: enter the factories and ho
 
 ## Usage
 
-- **Factories:** add one with the **+** below the factory list and pick it by its product. Where a preset is available, the factory starts with the inputs and requirements of the matching factory in the game. Use the **+** next to a factory's inputs or outputs to add resources, and click a resource to remove it; a factory without outputs is removed. The people and electricity icons toggle whether the factory needs workers and power.
-- **Demand:** the resource list has a row for every resource in use. Set how much of it you need with the −5, −1, +1 and +5 buttons. The graph then shows the amount for every resource and factory: a factory produces as much as its most demanded output needs, and a resource is needed for its own demand plus what the factories using it consume.
+- **Factories:** add one with the **+** below the factory list and pick it by its product (Esc closes the list). Where a preset is available, the factory starts with the inputs and requirements of the matching factory in the game. Use the **+** next to a factory's inputs or outputs to add resources, and click a resource to remove it; a factory without outputs is removed. The people and electricity icons toggle whether the factory needs workers and power.
+- **Demand:** the resource list has a row for every resource in use. Set how much of it you need with the −5, −1, +1 and +5 buttons, or double-click the number to reset it to 0. The graph then shows the amount for every resource and factory: a factory produces as much as its most demanded output needs, and a resource is needed for its own demand plus what the factories using it consume.
 - **Trains:** the buttons in the corner of the graph choose what each number shows (amount and trains `XX: X|X`, amount only `XX`, or trains only `X|X`) and the length of your primary and secondary trains in wagons. An amount is split into primary and secondary trains that add up exactly, with as many secondary trains as possible. If that is not possible, it shows as many secondary trains as fit and the remaining wagons as `+r`. If you set only one length, it shows as many trains of that length as fit and the remaining wagons as `+r`.
+- **Links and history:** the page's URL always holds the current factories, demand and train settings, so you can bookmark it, share it or duplicate the tab. Every change also adds a history entry, so the browser's back and forward buttons undo and redo changes.
 
 ### Load a level from the game
 
@@ -23,11 +24,13 @@ python read_memory.py --json FILE      # also save everything read from the game
 
 The script finds the game's data by name, but depends on the game's Unity version (2021.3, 64 bit). Its docstring explains what it reads and which objects it skips.
 
-The level is passed to the page as JSON in the URL, which also works for your own links:
+The level is passed to the page as JSON in the URL, in the same format as the page's own URL, which also works for your own links:
 
 ```
 index.html?factories=[{"inputs":["coal","iron_ore"],"outputs":["steel_slabs"],"needsPeople":true,"needsPower":false}]&amounts={"steel_slabs":10}
 ```
+
+The train settings can be added as `mode` (`total` or `trains`), `primary` and `secondary` (lengths from 2 to 7), for example `&mode=trains&primary=3`. Without them, the numbers show amount and trains, with no train lengths set.
 
 ## Licence
 

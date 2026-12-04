@@ -6,7 +6,7 @@
  *****************************************************************************/
 
 import { DEFAULT, FactoryDesc, Resource, presets } from "./data";
-import { Factory, Model, Role } from "./model";
+import { DisplaySettings, Factory, Model, Role } from "./model";
 
 function byId(id: string): HTMLElement {
     return document.getElementById(id) as HTMLElement;
@@ -76,22 +76,33 @@ document.addEventListener("DOMContentLoaded", () => {
     resourceSelect.addEventListener("mouseleave", hideResourceSelect);
     document.addEventListener("keydown", event => event.key === "Escape" && hideResourceSelect());
 
-    // #train-select
-    ([["both", "XX: X|X"], ["total", "XX"], ["trains", "X|X"]] as const).forEach(([mode, text]) =>
-        byId("mode").append(createOptionDiv(text, mode === "both", () => model.setDisplay("mode", mode)))
+    // the state passed in the url: display settings, and factories and amounts, e.g. by read_memory.py
+    const params = new URLSearchParams(location.search);
+
+    // #train-select, with the display settings in the url where they are valid
+    const modes = [["both", "XX: X|X"], ["total", "XX"], ["trains", "X|X"]] as const;
+    const lengths = [2, 3, 4, 5, 6, 7] as const;
+    const display: DisplaySettings = {
+        mode: modes.find(([mode]) => mode === params.get("mode"))?.[0] ?? "both",
+        primary: lengths.find(length => String(length) === params.get("primary")) ?? null,
+        secondary: lengths.find(length => String(length) === params.get("secondary")) ?? null,
+    };
+    modes.forEach(([mode, text]) =>
+        byId("mode").append(createOptionDiv(text, mode === display.mode, () => model.setDisplay("mode", mode)))
     );
     (["primary", "secondary"] as const).forEach(id =>
-        ([null, 2, 3, 4, 5, 6, 7] as const).forEach(length =>
-            byId(id).append(createOptionDiv(String(length ?? "-"), !length, () => model.setDisplay(id, length)))
+        [null, ...lengths].forEach(length =>
+            byId(id).append(createOptionDiv(String(length ?? "-"), length === display[id], () => model.setDisplay(id, length)))
         )
     );
+    model.setDisplay("mode", display.mode);
+    model.setDisplay("primary", display.primary);
+    model.setDisplay("secondary", display.secondary);
 
     const factoryAdd = byId("factory-add");
     factoryAdd.classList.add("add");
     onClick(factoryAdd, event => selectResource(event, addFactory));
 
-    // factories and amounts passed in the url, e.g. by read_memory.py
-    const params = new URLSearchParams(location.search);
     const factories = JSON.parse(params.get("factories") || "[]") as FactoryDesc[];
     factories.forEach(addFactory);
     // only resources of the factories have a row to set the amount in
@@ -103,6 +114,41 @@ document.addEventListener("DOMContentLoaded", () => {
             model.setAmount(resource as Resource, amounts[resource]);
         }
     });
+
+    // keep the url up to date, so that the page can be bookmarked, shared or duplicated,
+    // with a history entry for each change, so that going back undoes it;
+    // changes in quick succession make one entry, as browsers limit how often the url can change
+    let urlTimeout: number | undefined;
+    model.onChange = () => {
+        clearTimeout(urlTimeout);
+        urlTimeout = setTimeout(() => {
+            const url = getUrl();
+            if (url.href !== location.href)
+                history.pushState(null, "", url);
+        }, 200);
+    };
+    history.replaceState(null, "", getUrl());
+    // going back or forward loads the state in the url
+    window.addEventListener("popstate", () => location.reload());
+
+    function getUrl(): URL {
+        const url = new URL(location.href);
+        ["factories", "amounts", "mode", "primary", "secondary"].forEach(key => url.searchParams.delete(key));
+        const factories = model.getFactories();
+        if (factories.length)
+            url.searchParams.set("factories", JSON.stringify(factories));
+        const amounts = model.getAmounts();
+        if (Object.keys(amounts).length)
+            url.searchParams.set("amounts", JSON.stringify(amounts));
+        const { mode, primary, secondary } = model.getDisplay();
+        if (mode !== "both")
+            url.searchParams.set("mode", mode);
+        if (primary)
+            url.searchParams.set("primary", String(primary));
+        if (secondary)
+            url.searchParams.set("secondary", String(secondary));
+        return url;
+    }
 
     function createOptionDiv(text: string, active: boolean, select: () => void): HTMLDivElement {
         const option = div(active ? "active" : "", text);
@@ -160,8 +206,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 ),
                 div("separator"),
                 div("flex",
-                    createToggleDiv("people", preset.needsPeople, on => factory.setNeedsPeople(on)),
-                    createToggleDiv("electricity", preset.needsPower, on => factory.setNeedsPower(on)),
+                    createToggleDiv("people", preset.needsPeople, on => model.setNeedsPeople(factory, on)),
+                    createToggleDiv("electricity", preset.needsPower, on => model.setNeedsPower(factory, on)),
                 ),
                 div("separator"),
                 div("output flex",

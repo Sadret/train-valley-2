@@ -20,7 +20,7 @@ type Graph = dagre.graphlib.Graph<object, Pos & Node, Path>;
 
 export type Role = "input" | "output";
 
-type DisplaySettings = {
+export type DisplaySettings = {
     mode: DisplayMode;
     primary: TrainLength | null;
     secondary: TrainLength | null;
@@ -114,6 +114,9 @@ export class Factory {
     private readonly people: SVGSVGElement;
     private readonly power: SVGSVGElement;
 
+    private needsPeople = false;
+    private needsPower = false;
+
     public constructor(graph: Graph, root: HTMLElement) {
         this.graph = graph;
         this.graph.setNode(this.id, {
@@ -171,11 +174,22 @@ export class Factory {
     }
 
     public setNeedsPeople(needsPeople: boolean): void {
+        this.needsPeople = needsPeople;
         this.people.setAttribute("class", needsPeople ? "" : "off");
     }
 
     public setNeedsPower(needsPower: boolean): void {
+        this.needsPower = needsPower;
         this.power.setAttribute("class", needsPower ? "" : "off");
+    }
+
+    public getDesc(): FactoryDesc {
+        return {
+            inputs: (this.graph.predecessors(this.id) || []) as ResourceType[],
+            outputs: (this.graph.successors(this.id) || []) as ResourceType[],
+            needsPeople: this.needsPeople,
+            needsPower: this.needsPower,
+        };
     }
 }
 
@@ -206,9 +220,41 @@ export class Model {
 
     public onResourceDelete(_resource: ResourceType) { };
 
+    // called when the factories, the amounts or the display settings change
+    public onChange() { };
+
+    public getFactories(): FactoryDesc[] {
+        return [...this.factories.values()].map(factory => factory.getDesc());
+    }
+
+    // the amounts that are not zero
+    public getAmounts(): Partial<Record<ResourceType, number>> {
+        const amounts: Partial<Record<ResourceType, number>> = {};
+        this.resources.forEach(resource => {
+            if (resource.getBaseAmount())
+                amounts[resource.type] = resource.getBaseAmount();
+        });
+        return amounts;
+    }
+
+    public setNeedsPeople(factory: Factory, needsPeople: boolean): void {
+        factory.setNeedsPeople(needsPeople);
+        this.onChange();
+    }
+
+    public setNeedsPower(factory: Factory, needsPower: boolean): void {
+        factory.setNeedsPower(needsPower);
+        this.onChange();
+    }
+
+    public getDisplay(): DisplaySettings {
+        return { ...this.display };
+    }
+
     public setDisplay<K extends keyof DisplaySettings>(key: K, value: DisplaySettings[K]): void {
         this.display[key] = value;
         this.resources.forEach(resource => resource.updateAmount(this.display));
+        this.onChange();
     }
 
     public addFactory(desc: FactoryDesc): Factory {
@@ -258,6 +304,7 @@ export class Model {
     public setAmount(resource: ResourceType, amount: number): void {
         this.resources.get(resource)?.setBaseAmount(amount);
         this.updateAmounts();
+        this.onChange();
     }
 
     private updateAmounts(): void {
@@ -291,6 +338,8 @@ export class Model {
             dagre.layout(this.graph);
             this.applyLayout();
         }
+
+        this.onChange();
     }
 
     private applyLayout(): void {
