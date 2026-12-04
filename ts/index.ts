@@ -67,7 +67,9 @@ document.addEventListener("DOMContentLoaded", () => {
             )
         )
     );
-    resourceSelect.addEventListener("mouseleave", () => resourceSelect.style.display = "none");
+    const hideResourceSelect = () => resourceSelect.style.display = "none";
+    resourceSelect.addEventListener("mouseleave", hideResourceSelect);
+    document.addEventListener("keydown", event => event.key === "Escape" && hideResourceSelect());
 
     // #train-select
     ([["both", "XX: X|X"], ["total", "XX"], ["trains", "X|X"]] as const).forEach(([mode, text]) =>
@@ -177,10 +179,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const w = resourceSelect.offsetWidth + parseFloat(style.marginLeft) + parseFloat(style.marginRight);
         const h = resourceSelect.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
 
-        const x = Math.max(0, event.clientX - w / 2);
-        const y = Math.max(0, event.clientY - h / 2);
+        // centred on the click, but inside the window,
+        // and at its left or top edge if it is too wide or too high to fit
+        const x = Math.max(0, Math.min(event.clientX - w / 2, document.documentElement.clientWidth - w));
+        const y = Math.max(0, Math.min(event.clientY - h / 2, document.documentElement.clientHeight - h));
 
-        resourceSelect.style.left = `${x}px`;
-        resourceSelect.style.top = `${y}px`;
+        // the overlay is positioned in the page, not in the window
+        resourceSelect.style.left = `${window.scrollX + x}px`;
+        resourceSelect.style.top = `${window.scrollY + y}px`;
     }
 });
