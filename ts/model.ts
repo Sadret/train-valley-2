@@ -92,19 +92,15 @@ class Resource {
         if (amount === 0)
             return "0";
 
-        if (!settings.primary || settings.mode === "total")
+        if ((!settings.primary && !settings.secondary) || settings.mode === "total")
             return String(amount);
 
-        const { n, m, r } = solveMaxN(settings.primary, settings.secondary, amount);
+        const split = getSplitStr(settings.primary, settings.secondary, amount);
 
         let result = "";
         if (settings.mode === "both")
             result += `${amount}: `;
-        result += n;
-        if (settings.secondary)
-            result += `|${m}`;
-        if (r)
-            result += ` +${r}`;
+        result += split;
         return result;
     }
 }
@@ -370,13 +366,16 @@ function modInv(a: number, m: number): number {
 }
 
 // finds naturals n and m such that na + mb = c
-// or na + r = c if no such n and m exist
-// maximises n in both cases
-function solveMaxN(a: number | null, b: number | null, c: number): { n: number, m: number, r: number } {
-    if (a === null)
-        return { n: 0, m: 0, r: c };
+// or mb + r = c if no such n and m exist
+// maximises m in both cases
+// if b is null it uses a instead
+function getSplitStr(a: TrainLength | null, b: TrainLength | null, c: number): string {
+    const ab = b || a; // prioritise b
 
-    if (b !== null && b !== a) {
+    if (!ab)
+        return `${c}`;
+
+    if (a && b && a !== b) {
         const d = gcd(a, b);
 
         // exact solution
@@ -387,22 +386,23 @@ function solveMaxN(a: number | null, b: number | null, c: number): { n: number, 
 
             const inv = modInv(a1, b1);
 
-            const nMin = (inv * c1) % b1;
-            const nMax = Math.floor(c / a);
-
-            // shift to largest valid solution
-            const k = Math.floor((nMax - nMin) / b1);
-            const n = nMin + k * b1;
+            // smallest natural n with na ≡ c (mod b) gives the largest m
+            const n = (inv * c1) % b1;
             const m = (c - a * n) / b;
 
-            if (m >= 0 && n >= 0)
-                return { n, m, r: 0 };
+            if (m >= 0)
+                return `${n}|${m}`;
         }
     }
 
-    // no exact solution
-    const n = Math.floor(c / a);
-    const r = c - a * n;
-
-    return { n, m: 0, r };
+    // no exact solution or one of a, b is null
+    const m = Math.floor(c / ab);
+    const r = c - ab * m;
+    let str = "";
+    if (a && b)
+        str += "0|";
+    str += m;
+    if (r)
+        str += ` +${r}`;
+    return str;
 }
