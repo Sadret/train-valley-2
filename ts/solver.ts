@@ -1,5 +1,5 @@
 /*****************************************************************************
- * Copyright (c) 2023 Stephan Spengler
+ * Copyright (c) 2023-2026 Stephan Spengler
  *
  * The Train Valley 2 Resource Flow Visualiser is licensed
  * under the GNU General Public License version 3.
@@ -25,11 +25,11 @@ export function optimise({ nodes, edges, layers, timeout }: Query): Result {
         shuffle(layers[pivot]);
 
         // iterate down
-        for (let upper = pivot, lower = upper + 1; upper < layers.length - 1; upper++ , lower++)
+        for (let upper = pivot, lower = upper + 1; upper < layers.length - 1; upper++, lower++)
             doIteration(graph, layers, upper, lower, lower);
 
         // iterate up
-        for (let lower = pivot, upper = lower - 1; lower > 0; lower-- , upper--)
+        for (let lower = pivot, upper = lower - 1; lower > 0; lower--, upper--)
             doIteration(graph, layers, upper, lower, upper);
 
         // calculate badness

@@ -14476,7 +14476,7 @@
     var graphlibExports = requireGraphlib$1();
 
     /*****************************************************************************
-     * Copyright (c) 2023 Stephan Spengler
+     * Copyright (c) 2023-2026 Stephan Spengler
      *
      * The Train Valley 2 Resource Flow Visualiser is licensed
      * under the GNU General Public License version 3.
@@ -14560,7 +14560,7 @@
     }
 
     /*****************************************************************************
-     * Copyright (c) 2023 Stephan Spengler
+     * Copyright (c) 2023-2026 Stephan Spengler
      *
      * The Train Valley 2 Resource Flow Visualiser is licensed
      * under the GNU General Public License version 3.
@@ -14618,7 +14618,7 @@
     }
 
     /*****************************************************************************
-     * Copyright (c) 2023 Stephan Spengler
+     * Copyright (c) 2023-2026 Stephan Spengler
      *
      * The Train Valley 2 Resource Flow Visualiser is licensed
      * under the GNU General Public License version 3.
@@ -24604,7 +24604,7 @@
     var jQuery = jQueryFactory( window);
 
     /*****************************************************************************
-     * Copyright (c) 2023 Stephan Spengler
+     * Copyright (c) 2023-2026 Stephan Spengler
      *
      * The Train Valley 2 Resource Flow Visualiser is licensed
      * under the GNU General Public License version 3.
