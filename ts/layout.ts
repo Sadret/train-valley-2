@@ -9,9 +9,10 @@ import { graphlib } from "@dagrejs/dagre";
 
 import { Path, Pos, Query, Result } from "./types";
 
+// order lists each node after its successors
 export function layoutGraph(graph: graphlib.Graph<object, Pos, Path>, order: string[], onFinished: () => void): () => void {
     // assign level to each node
-    order.reverse().forEach(node => {
+    order.forEach(node => {
         const suc = graph.successors(node) || [];
         graph.node(node).level = suc.length ? Math.max(
             ...suc.map(node => graph.node(node).level)

@@ -337,7 +337,8 @@ export class Model {
         if (this.graph.nodes().length === 0)
             this.order = [];
         else try {
-            this.order = dagre.graphlib.alg.topsort(this.graph);
+            // each node after its successors, from which its amount and level are computed
+            this.order = dagre.graphlib.alg.topsort(this.graph).reverse();
         } catch (e) {
             console.log("no topological order found", e);
             this.order = undefined;
