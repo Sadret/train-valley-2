@@ -38,6 +38,10 @@ The visualiser is licensed under the GNU General Public License v3.0, see [licen
 
 It bundles dagre, which includes graphlib. Both are under the MIT licence with the same copyright notice. The licence text is in [script.js.LICENCE.txt](script.js.LICENCE.txt), which the build generates.
 
+The images in [images/](images/) are taken from the game and are used with the permission of Flazm Interactive Entertainment. They are not covered by the GNU General Public License:
+
+Copyright © Flazm Interactive Entertainment UAB. All Rights Reserved. [www.flazm.com](https://flazm.com/)
+
 ## Development
 
 Requires Node.js.
