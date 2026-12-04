@@ -16,7 +16,10 @@ type Node = {
     amount: number;
     type: "resource" | "factory";
 }
-type Graph = dagre.graphlib.Graph<object, Pos & Node, Path>;
+// a resource can be an input or output of a factory several times, e.g. 2 glass per diamond,
+// which is one edge with a count
+type Edge = Path & { count: number };
+type Graph = dagre.graphlib.Graph<object, Pos & Node, Edge>;
 
 export type Role = "input" | "output";
 
@@ -158,19 +161,35 @@ export class Factory {
     }
 
     public addInput(resource: ResourceType): void {
-        this.graph.setEdge(resource, this.id, { points: [] });
+        this.addEdge(resource, this.id);
     }
 
     public removeInput(resource: ResourceType): void {
-        this.graph.removeEdge(resource, this.id);
+        this.removeEdge(resource, this.id);
     }
 
     public addOutput(resource: ResourceType): void {
-        this.graph.setEdge(this.id, resource, { points: [] });
+        this.addEdge(this.id, resource);
     }
 
     public removeOutput(resource: ResourceType): void {
-        this.graph.removeEdge(this.id, resource);
+        this.removeEdge(this.id, resource);
+    }
+
+    private addEdge(v: string, w: string): void {
+        const edge = this.graph.edge(v, w);
+        if (edge)
+            edge.count++;
+        else
+            this.graph.setEdge(v, w, { points: [], count: 1 });
+    }
+
+    private removeEdge(v: string, w: string): void {
+        const edge = this.graph.edge(v, w);
+        if (edge && edge.count > 1)
+            edge.count--;
+        else
+            this.graph.removeEdge(v, w);
     }
 
     public setNeedsPeople(needsPeople: boolean): void {
@@ -184,9 +203,11 @@ export class Factory {
     }
 
     public getDesc(): FactoryDesc {
+        // a resource that is an input or output several times is listed that often
+        const repeat = (v: string, w: string, resource: string) => Array(this.graph.edge(v, w).count).fill(resource) as ResourceType[];
         return {
-            inputs: (this.graph.predecessors(this.id) || []) as ResourceType[],
-            outputs: (this.graph.successors(this.id) || []) as ResourceType[],
+            inputs: (this.graph.predecessors(this.id) || []).flatMap(resource => repeat(resource, this.id, resource)),
+            outputs: (this.graph.successors(this.id) || []).flatMap(resource => repeat(this.id, resource, resource)),
             needsPeople: this.needsPeople,
             needsPower: this.needsPower,
         };
@@ -310,15 +331,19 @@ export class Model {
     private updateAmounts(): void {
         this.order?.forEach(node => {
             const label = this.graph.node(node);
-            const preds = this.graph.successors(node) || [];
-            const amounts = preds.map(pre => this.graph.node(pre).amount);
+            const successors = this.graph.successors(node) || [];
             switch (label.type) {
                 case "factory":
-                    label.amount = Math.max(...amounts);
+                    // as much as its most demanded output needs
+                    label.amount = Math.max(...successors.map(output => this.graph.node(output).amount));
                     break;
                 case "resource":
+                    // its own demand plus what the factories using it consume,
+                    // as often per unit they produce as they have it as input
                     const resource = this.resources.get(node as ResourceType) as Resource;
-                    label.amount = resource.getBaseAmount() + amounts.reduce((acc, curr) => acc + curr, 0);
+                    label.amount = resource.getBaseAmount() + successors.reduce(
+                        (sum, factory) => sum + this.graph.edge(node, factory).count * this.graph.node(factory).amount, 0
+                    );
                     resource.updateAmount(this.display);
                     break;
             }
