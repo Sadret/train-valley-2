@@ -45,11 +45,11 @@ export function rect(cx: number, cy: number, width: number, height: number, claz
 
 export function image(cx: number, cy: number, size: number, src: string): SVGImageElement {
     const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
-    image.setAttributeNS(null, "x", `${cx - size / 2}`);
-    image.setAttributeNS(null, "y", `${cy - size / 2}`);
-    image.setAttributeNS(null, "width", `${size}`);
-    image.setAttributeNS(null, "height", `${size}`);
-    image.setAttributeNS("http://www.w3.org/1999/xlink", "href", `images/${src}.png`);
+    image.setAttribute("x", `${cx - size / 2}`);
+    image.setAttribute("y", `${cy - size / 2}`);
+    image.setAttribute("width", `${size}`);
+    image.setAttribute("height", `${size}`);
+    image.setAttribute("href", `images/${src}.png`);
     return image;
 }
 

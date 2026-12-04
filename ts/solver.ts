@@ -5,12 +5,12 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import * as graphlib from "graphlib";
+import * as graphlib from "@dagrejs/graphlib";
 
-import { Graph, Layout, Query, Result } from "./types";
+import { Layout, Query, Result } from "./types";
 
 export function optimise({ nodes, edges, layers, timeout }: Query): Result {
-    const graph: Graph = new graphlib.Graph();
+    const graph = new graphlib.Graph();
     nodes.forEach(node => graph.setNode(node));
     edges.forEach(edge => graph.setEdge(edge.v, edge.w));
 
@@ -48,7 +48,7 @@ export function optimise({ nodes, edges, layers, timeout }: Query): Result {
     };
 }
 
-function doIteration(graph: Graph, layers: Layout, upper: number, lower: number, working: number): void {
+function doIteration(graph: graphlib.Graph, layers: Layout, upper: number, lower: number, working: number): void {
     const best = {
         perm: layers[working],
         badness: Number.POSITIVE_INFINITY,
@@ -103,13 +103,13 @@ function* permutations<T>(arr: T[], start = 0): Generator<T[]> {
     }
 }
 
-function getBadness(g: Graph, layout: Layout, max = Number.POSITIVE_INFINITY, level = 0): number {
+function getBadness(g: graphlib.Graph, layout: Layout, max = Number.POSITIVE_INFINITY, level = 0): number {
     if (level + 1 === layout.length) return 0;
     const badness = getTwoLayerBadness(g, layout[level], layout[level + 1], max);
     return badness + getBadness(g, layout, max - badness, level + 1);
 }
 
-function getTwoLayerBadness(g: Graph, upper: string[], lower: string[], max: number): number {
+function getTwoLayerBadness(g: graphlib.Graph, upper: string[], lower: string[], max: number): number {
     let badness = 0;
     for (let i = 0; i < upper.length; i++)
         for (let j = i + 1; j < upper.length; j++)

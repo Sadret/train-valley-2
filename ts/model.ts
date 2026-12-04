@@ -5,19 +5,18 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import * as dagre from "dagre";
-import * as graphlib from "graphlib";
+import * as dagre from "@dagrejs/dagre";
 import * as layout from "./layout";
 import * as svg from "./svg";
 
 import { type FactoryDesc, type Resource as ResourceType } from "./data";
-import { type DisplayMode, type Graph as GenericGraph, type Path, type Pos, type TrainLength } from "./types";
+import { type DisplayMode, type Path, type Pos, type TrainLength } from "./types";
 
 type Node = {
     amount: number;
     type: "resource" | "factory";
 }
-type Graph = GenericGraph<Pos & Node, Path>;
+type Graph = dagre.graphlib.Graph<object, Pos & Node, Path>;
 
 export type Role = "input" | "output";
 
@@ -113,7 +112,7 @@ class Resource {
 export class Factory {
     private static count: number = 0;
 
-    private readonly id = `f${Factory.count++} `;
+    private readonly id = `f${Factory.count++}`;
     private readonly graph: Graph;
     private readonly svg: SVGSVGElement;
     private readonly people: SVGSVGElement;
@@ -201,7 +200,7 @@ export class Model {
     };
 
     public constructor(root: HTMLElement) {
-        this.graph = new graphlib.Graph();
+        this.graph = new dagre.graphlib.Graph();
         this.graph.setGraph({});
         this.root = root;
         root.appendChild(this.edges = svg.svg());
@@ -292,12 +291,8 @@ export class Model {
         if (this.order && this.order.length > 1) {
             this.terminateWorker = layout.layoutGraph(this.graph, this.order, () => this.applyLayout());
         } else {
-            this.graph.nodes().forEach(node => {
-                const label = this.graph.node(node) as unknown as dagre.Node;
-                label.width = 50;
-                label.height = 50;
-            });
-            dagre.layout(this.graph as unknown as dagre.graphlib.Graph);
+            this.graph.nodes().forEach(node => Object.assign(this.graph.node(node), { width: 50, height: 50 }));
+            dagre.layout(this.graph);
             this.applyLayout();
         }
     }
@@ -307,7 +302,7 @@ export class Model {
         const max = (fun: ((p: Pos) => number)) => this.graph.edges().reduce(
             (acc, edge) => Math.max(
                 acc, (this.graph.edge(edge).points || []).reduce(
-                    (acc: number, point: any) => Math.max(acc, fun(point)), 0
+                    (acc, point) => Math.max(acc, fun(point)), 0
                 )
             ), 0
         );
@@ -346,7 +341,7 @@ export class Model {
         if (this.graph.nodes().length === 0)
             this.order = [];
         else try {
-            this.order = graphlib.alg.topsort(this.graph as graphlib.Graph);
+            this.order = dagre.graphlib.alg.topsort(this.graph);
         } catch (e) {
             console.log("no topological order found", e);
             this.order = undefined;

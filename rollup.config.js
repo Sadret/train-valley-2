@@ -1,49 +1,41 @@
-import commonjs from '@rollup/plugin-commonjs';
 import resolve from "@rollup/plugin-node-resolve";
 import terser from "@rollup/plugin-terser";
-import typescript from "@rollup/plugin-typescript";
+import esbuild from "rollup-plugin-esbuild";
+import license from "rollup-plugin-license";
 
-export default [{
-	input: "./ts/index.ts",
-	output: [{
-		file: "./script.js",
-		format: "iife",
-		globals: {
-			fs: 'null',
-			child_process: 'null',
-		},
-	}],
-	external: ['fs', 'child_process'],
+// esbuild ignores the target in tsconfig.json, keep both in sync
+const target = "es2022";
+
+const bundle = (input, file, name) => ({
+	input,
+	output: { file, format: "iife", name },
 	plugins: [
-		typescript(),
+		esbuild({ target }),
 		resolve(),
-		commonjs(),
-		// terser({
-		// 	format: {
-		// 		preamble: "// Copyright (c) 2024 Stephan Spengler",
-		// 	},
-		// }),
+		license({
+			thirdParty: {
+				output: `./${file}.LICENCE.txt`, // the plugin needs a directory in the path
+				allow: {
+					test: "(MIT OR ISC OR 0BSD OR BSD-2-Clause OR BSD-3-Clause OR Apache-2.0)",
+					failOnUnlicensed: true,
+					failOnViolation: true,
+				},
+			},
+		}),
+		terser({
+			format: {
+				// third-party licence comments are replaced by the licence file
+				comments: false,
+				preamble: [
+					"// Copyright (c) 2023-2026 Stephan Spengler",
+					`// For third-party licences see ${file}.LICENCE.txt`,
+				].join("\n"),
+			},
+		}),
 	],
-}, {
-	input: "./ts/solver.ts",
-	output: [{
-		file: "./solver.js",
-		format: "iife",
-		name: "Solver",
-		globals: {
-			fs: 'null',
-			child_process: 'null',
-		},
-	}],
-	external: ['fs', 'child_process'],
-	plugins: [
-		typescript(),
-		resolve(),
-		commonjs(),
-		// terser({
-		// 	format: {
-		// 		preamble: "// Copyright (c) 2024 Stephan Spengler",
-		// 	},
-		// }),
-	],
-}, ];
+});
+
+export default [
+	bundle("./ts/index.ts", "script.js"),
+	bundle("./ts/solver.ts", "solver.js", "Solver"),
+];

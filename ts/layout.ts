@@ -5,9 +5,9 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import * as graphlib from "graphlib";
+import { graphlib } from "@dagrejs/dagre";
 
-import { Graph, Path, Pos, Query, Result } from "./types";
+import { Path, Pos, Query, Result } from "./types";
 
 const solverUrl = (function () {
     const parts = document.location.href.split("/");
@@ -19,7 +19,7 @@ const blobUrl = URL.createObjectURL(new Blob(
     { type: "application/javascript" },
 ));
 
-export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished: () => void): () => void {
+export function layoutGraph(graph: graphlib.Graph<object, Pos, Path>, order: string[], onFinished: () => void): () => void {
     // assign level to each node
     order.reverse().forEach(node => {
         const suc = graph.successors(node) || [];
@@ -29,7 +29,7 @@ export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished
     });
 
     // create subdivision of g such that no edge spans two levels
-    const helperGraph: Graph<Pos, void> = new graphlib.Graph();
+    const helperGraph = new graphlib.Graph<object, Pos, void>();
     graph.nodes().forEach(node => helperGraph.setNode(node, graph.node(node)));
     graph.edges().forEach(edge => {
         const v = graph.node(edge.v);
@@ -68,13 +68,13 @@ export function layoutGraph(graph: Graph<Pos, Path>, order: string[], onFinished
     }
     worker.onmessage = e => {
         const result = e.data as Result;
-        console.log(`finished in ${Date.now() - start} ms`, result.badness);
+        console.log(`finished in ${Date.now() - start} ms (badness ${result.badness})`);
 
         if (result.badness < badness) {
             badness = result.badness;
             layout = result.layout;
 
-            // calculate node positions, centered in each layer
+            // calculate node positions, centred in each layer
             layout.forEach((layer, level) => layer.forEach((node, idx) => {
                 helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
                 helperGraph.node(node).y = 50 + (height - level) * 75;

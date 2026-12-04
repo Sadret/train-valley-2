@@ -8,7 +8,7 @@
 import { DEFAULT, FactoryDesc, Resource, presets } from "./data";
 import { Factory, Model, Role } from "./model";
 
-import $ from "jquery";
+import $ from "jquery/slim";
 
 $(() => {
 
