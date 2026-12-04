@@ -5,7 +5,7 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import { FactoryDesc, Resource, groups, presets } from "./data";
+import { DEFAULT, FactoryDesc, Resource, presets } from "./data";
 import { Factory, Model, Role } from "./model";
 
 import $ from "jquery";
@@ -30,12 +30,12 @@ $(() => {
     model.onResourceDelete = resource => $("#resources").find(`.${resource}`).remove();
 
     $("#resource-select").append(
-        groups.map(group =>
+        presets.map(group =>
             $("<div>", { class: "group" }).append(
-                group.map(resource =>
+                group.map(preset =>
                     $("<div>", { class: "icon" }).css(
-                        "background-image", `url("images/${resource}.png")`
-                    ).data("resource", resource)
+                        "background-image", `url("images/${preset.outputs[0]}.png")`
+                    ).data("preset", { ...DEFAULT, ...preset } satisfies FactoryDesc)
                 )
             )
         )
@@ -59,24 +59,19 @@ $(() => {
         )
     );
 
-    $("#factory-add").addClass("add").on("click", event => selectResource(event, resource => addFactory(presets[resource])));
+    $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
 
     // factories and amounts passed in the url, e.g. by read_memory.py
-    const isResource = (name: string): name is Resource => presets.hasOwnProperty(name);
     const params = new URLSearchParams(location.search);
-    const factories = params.get("factories");
-    (factories ? JSON.parse(factories) as { inputs: string[], outputs: string[], needsPeople: boolean, needsPower: boolean }[] : []).forEach(desc => {
-        const outputs = desc.outputs.filter(isResource);
-        if (outputs.length > 0)
-            addFactory({ inputs: desc.inputs.filter(isResource), outputs, needsPeople: desc.needsPeople, needsPower: desc.needsPower });
-    });
+    const factories = JSON.parse(params.get("factories") || "[]") as FactoryDesc[];
+    factories.forEach(addFactory);
     // only resources of the factories have a row to set the amount in
-    const amounts = JSON.parse(params.get("amounts") || "{}") as { [resource: string]: number };
-    Object.keys(amounts).filter(isResource).forEach(resource => {
+    const amounts = JSON.parse(params.get("amounts") || "{}") as Record<string, number>;
+    Object.keys(amounts).forEach(resource => {
         const row = $("#resources").find(`.${resource}`);
         if (row.length) {
             row.find(".number").text(amounts[resource]);
-            model.setAmount(resource, amounts[resource]);
+            model.setAmount(resource as Resource, amounts[resource]);
         }
     });
 
@@ -94,8 +89,6 @@ $(() => {
             model.addResource(factory, resource, role);
         return $("<div>", { class: "icon toggle" }).css(
             "background-image", `url("images/${resource}.png")`
-        ).data(
-            "resource", resource
         ).on(
             "click", function () {
                 const resources = $(this).parent();
@@ -119,7 +112,7 @@ $(() => {
                 $("<div>", { class: "icon button plus" }).on("click", function (event) {
                     selectResource(event, resource =>
                         $(this).parents(".input").find(".resources").append(
-                            createResourceDiv(factory, resource, "input", true)
+                            createResourceDiv(factory, resource.outputs[0], "input", true)
                         )
                     )
                 }),
@@ -154,7 +147,7 @@ $(() => {
                 $("<div>", { class: "icon button plus" }).on("click", function (event) {
                     selectResource(event, resource =>
                         $(this).parents(".output").find(".resources").append(
-                            createResourceDiv(factory, resource, "output", true)
+                            createResourceDiv(factory, resource.outputs[0], "output", true)
                         )
                     )
                 }),
@@ -162,7 +155,7 @@ $(() => {
         );
     }
 
-    function selectResource(event: JQuery.ClickEvent, callback: (resource: Resource) => void) {
+    function selectResource(event: JQuery.ClickEvent, callback: (resource: FactoryDesc) => void) {
         const div = $("#resource-select");
 
         const w = div.outerWidth(true) || 0;
@@ -174,7 +167,7 @@ $(() => {
         div.css("left", `${x}px`);
         div.css("top", `${y}px`);
 
-        div.find(".icon").off("click").on("click", function () { callback($(this).data("resource")); });
+        div.find(".icon").off("click").on("click", function () { callback($(this).data("preset") as FactoryDesc); });
 
         div.show();
     }

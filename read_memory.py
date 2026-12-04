@@ -27,9 +27,8 @@ requirements), not cities (no inputs, only people as output), storage (one
 input, the same as the only output) or colour sources (no inputs, only
 colours as outputs, e.g. colour stations). People as input becomes the factory's
 "needs people" flag, electricity its "needs power" flag; as outputs they are
-left out, e.g. the people of a decompositor. Factories with resources the app
-does not know are skipped. Amounts are the sums over all quests, and only
-those of resources of the factories are passed on.
+left out, e.g. the people of a decompositor. Amounts are the sums over all
+quests, and only those of resources of the factories are passed on.
 
 Usage:
   python read_memory.py [--json level.json] [--print | --app-url URL]
@@ -40,7 +39,6 @@ import ctypes
 import functools
 import http.server
 import json
-import re
 import struct
 import webbrowser
 from collections import Counter
@@ -404,13 +402,7 @@ def read_level(mono):
             "productions": productions, "cities": cities}
 
 
-def app_resources():
-    """Names of the resources the web app knows, from its type definition."""
-    source = (APP_DIR / "ts" / "data.ts").read_text(encoding="utf-8")
-    return set(re.findall(r'"(\w+)"', re.search(r"export type Resource =(.*?);", source, re.S).group(1)))
-
-
-def to_presets(productions, resources):
+def to_presets(productions):
     """(production, factory description for the web app) for the productions
     it can show, and (production, reason) for the others. People and
     electricity are no resources of the web app: as inputs they become the
@@ -420,7 +412,6 @@ def to_presets(productions, resources):
         all_inputs, all_outputs = f["inputs"], f["outputs"]
         inputs = [r for r in all_inputs if r not in FLAGS]
         outputs = [r for r in all_outputs if r not in FLAGS]
-        unknown = [r for r in inputs + outputs if r not in resources]
         if f["mechanics"] not in FACTORY_MECHANICS:
             reason = f["mechanics"] or "unknown prefab"
         elif not all_inputs and all_outputs == ["people"]:
@@ -431,8 +422,6 @@ def to_presets(productions, resources):
             reason = "colour source"
         elif not outputs:
             reason = f"produces only {', '.join(all_outputs)}"
-        elif unknown:
-            reason = f"unknown to the web app: {', '.join(unknown)}"
         elif set(inputs) & set(outputs):
             reason = "an input is also an output"
         else:
@@ -487,7 +476,7 @@ def main():
         print(f"level saved to {args.json}")
 
     print(f"level: {level['title']} ({level['name']})")
-    kept, skipped = to_presets(level["productions"], app_resources())
+    kept, skipped = to_presets(level["productions"])
     presets = [p for _, p in kept]
     for f, p in kept:
         needs = [need for need, flag in (("people", p["needsPeople"]), ("power", p["needsPower"])) if flag]
