@@ -38,6 +38,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const rows = new Map<Resource, { row: HTMLElement, number: HTMLElement }>();
     model.onResourceCreate = resource => {
         const number = div("number", "0");
+        // double-clicking the amount resets it
+        number.addEventListener("dblclick", () => {
+            number.textContent = "0";
+            model.setAmount(resource, 0);
+        });
         const row = div(`${resource} flex`,
             icon("", resource),
             div("separator"),
@@ -110,7 +115,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function createSpinnerDiv(resource: Resource, number: HTMLElement, step: number): HTMLDivElement {
         return onClick(div("icon button spinner", `${step > 0 ? "+" : ""}${step}`), () => {
-            const amount = Math.max((Number(number.textContent) || 0) + step, 0);
+            const amount = (Number(number.textContent) || 0) + step;
             number.textContent = String(amount);
             model.setAmount(resource, amount);
         });
