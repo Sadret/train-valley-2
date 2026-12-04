@@ -5,21 +5,25 @@
  * under the GNU General Public License version 3.
  *****************************************************************************/
 
-import * as graphlib from "@dagrejs/graphlib";
-
 import { Layout, Query, Result } from "./types";
 
-export function optimise({ nodes, edges, layers, timeout }: Query): Result {
-    const graph = new graphlib.Graph();
-    nodes.forEach(node => graph.setNode(node));
-    edges.forEach(edge => graph.setEdge(edge.v, edge.w));
+// the predecessors of each node
+type Preds = Map<string, string[]>;
 
-    const start = Date.now();
-    const original = copyLayout(layers);
-    const target = getBadness(graph, layers);
+// runs as a Web Worker: optimises the query it receives and posts every improvement,
+// until there are no crossings left or the worker is terminated
+self.onmessage = (event: MessageEvent<Query>) => optimise(event.data, result => self.postMessage(result));
 
-    // do random runs until improvement is found or time runs out
-    while (target > 0 && Date.now() - start < timeout) {
+// reports the initial layout and then every improvement
+function optimise({ nodes, edges, layers }: Query, report: (result: Result) => void): void {
+    const graph: Preds = new Map(nodes.map(node => [node, []]));
+    edges.forEach(edge => graph.get(edge.w)?.push(edge.v));
+
+    let best = getBadness(graph, layers);
+    report({ layout: layers, badness: best });
+
+    // do random runs until there are no crossings left
+    while (best > 0) {
         // pick a random layer and shuffle it
         const pivot = Math.floor(Math.random() * layers.length);
         shuffle(layers[pivot]);
@@ -34,21 +38,15 @@ export function optimise({ nodes, edges, layers, timeout }: Query): Result {
 
         // calculate badness
         const badness = getBadness(graph, layers);
-        // return if better badness than previous best
-        if (badness < target)
-            return {
-                layout: layers,
-                badness: badness,
-            };
+        // report if better badness than previous best
+        if (badness < best) {
+            best = badness;
+            report({ layout: layers, badness });
+        }
     }
-
-    return {
-        layout: original,
-        badness: target,
-    };
 }
 
-function doIteration(graph: graphlib.Graph, layers: Layout, upper: number, lower: number, working: number): void {
+function doIteration(graph: Preds, layers: Layout, upper: number, lower: number, working: number): void {
     const best = {
         perm: layers[working],
         badness: Number.POSITIVE_INFINITY,
@@ -73,14 +71,10 @@ function copy<T>(a: T[]): T[] {
     return a.map(x => x);
 }
 
-function copyLayout(layout: Layout): Layout {
-    return layout.map(copy);
-}
-
 function shuffle<T>(a: T[]): T[] {
     const n = a.length;
     for (let i = 0; i < n - 1; i++) {
-        const j = Math.floor(Math.random() * (n - i));
+        const j = i + Math.floor(Math.random() * (n - i));
         if (i === j) continue;
         const temp = a[i];
         a[i] = a[j];
@@ -103,21 +97,25 @@ function* permutations<T>(arr: T[], start = 0): Generator<T[]> {
     }
 }
 
-function getBadness(g: graphlib.Graph, layout: Layout, max = Number.POSITIVE_INFINITY, level = 0): number {
+function getBadness(g: Preds, layout: Layout, max = Number.POSITIVE_INFINITY, level = 0): number {
     if (level + 1 === layout.length) return 0;
     const badness = getTwoLayerBadness(g, layout[level], layout[level + 1], max);
     return badness + getBadness(g, layout, max - badness, level + 1);
 }
 
-function getTwoLayerBadness(g: graphlib.Graph, upper: string[], lower: string[], max: number): number {
+function getTwoLayerBadness(g: Preds, upper: string[], lower: string[], max: number): number {
+    // for each node in the upper layer, the positions of its predecessors in the lower layer
+    const pos = new Map(lower.map((node, idx) => [node, idx]));
+    const prePos = upper.map(node => (g.get(node) || []).map(pre => pos.get(pre) as number));
+
     let badness = 0;
-    for (let i = 0; i < upper.length; i++)
-        for (let j = i + 1; j < upper.length; j++)
-            for (let iPre of g.predecessors(upper[i]) || [])
-                for (let jPre of g.predecessors(upper[j]) || [])
-                    if (lower.indexOf(iPre) > lower.indexOf(jPre)) {
+    for (let i = 0; i < prePos.length; i++)
+        for (let j = i + 1; j < prePos.length; j++)
+            for (const iPre of prePos[i])
+                for (const jPre of prePos[j])
+                    if (iPre > jPre) {
                         badness++;
-                        if (badness > max)
+                        if (badness >= max)
                             return Number.POSITIVE_INFINITY;
                     }
     return badness;

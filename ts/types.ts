@@ -18,8 +18,6 @@ export type Query = {
     nodes: string[];
     edges: { v: string, w: string }[];
     layers: Layout;
-    timeout: number;
-    target: number;
 };
 
 export type Result = {

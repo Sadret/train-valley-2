@@ -9,16 +9,6 @@ import { graphlib } from "@dagrejs/dagre";
 
 import { Path, Pos, Query, Result } from "./types";
 
-const solverUrl = (function () {
-    const parts = document.location.href.split("/");
-    parts[parts.length - 1] = "solver.js";
-    return parts.join("/");
-}());
-const blobUrl = URL.createObjectURL(new Blob(
-    [`importScripts("${solverUrl}"); onmessage = (m) => postMessage(Solver.optimise(m.data));`],
-    { type: "application/javascript" },
-));
-
 export function layoutGraph(graph: graphlib.Graph<object, Pos, Path>, order: string[], onFinished: () => void): () => void {
     // assign level to each node
     order.reverse().forEach(node => {
@@ -47,61 +37,58 @@ export function layoutGraph(graph: graphlib.Graph<object, Pos, Path>, order: str
 
     // layout is string[level][idx]
     const height = Math.max(...helperGraph.nodes().map(node => helperGraph.node(node).level));
-    let layout = new Array(height + 1).fill(undefined).map<string[]>(_ => []);
+    const layout = new Array(height + 1).fill(undefined).map<string[]>(_ => []);
     helperGraph.nodes().forEach(node => layout[helperGraph.node(node).level].push(node));
     const width = Math.max(...layout.map(layer => layer.length));
 
-    let badness = Number.POSITIVE_INFINITY;
-    let start: number;
+    // the worker reports the initial layout and then every improvement,
+    // until there are no crossings left, the graph changes or the time is up
+    const worker = new Worker("solver.js"); // relative to the page
+    const start = Date.now();
 
-    // set up worker
-    const worker = new Worker(blobUrl);
-    function runWorker() {
-        start = Date.now();
-        worker.postMessage({
-            nodes: helperGraph.nodes(),
-            edges: helperGraph.edges(),
-            layers: layout,
-            timeout: 1000,
-            target: badness,
-        } satisfies Query);
-    }
+    // cap the search time
+    const timeout = setTimeout(() => {
+        worker.terminate();
+        console.log(`search stopped after ${Date.now() - start} ms`);
+    }, 60_000);
+
     worker.onmessage = e => {
         const result = e.data as Result;
-        console.log(`finished in ${Date.now() - start} ms (badness ${result.badness})`);
+        console.log(`badness ${result.badness} after ${Date.now() - start} ms`);
+        // the worker has finished by itself
+        if (result.badness === 0)
+            clearTimeout(timeout);
 
-        if (result.badness < badness) {
-            badness = result.badness;
-            layout = result.layout;
+        // calculate node positions, centred in each layer
+        result.layout.forEach((layer, level) => layer.forEach((node, idx) => {
+            helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
+            helperGraph.node(node).y = 50 + (height - level) * 75;
+        }));
 
-            // calculate node positions, centred in each layer
-            layout.forEach((layer, level) => layer.forEach((node, idx) => {
-                helperGraph.node(node).x = 50 + 100 * (width / 2 - layer.length / 2 + idx);
-                helperGraph.node(node).y = 50 + (height - level) * 75;
-            }));
+        // calculate edge shapes between nodes
+        graph.edges().forEach(edge => {
+            const v = graph.node(edge.v);
+            const w = graph.node(edge.w);
 
-            // calculate edge shapes between nodes
-            graph.edges().forEach(edge => {
-                const v = graph.node(edge.v);
-                const w = graph.node(edge.w);
+            const points: Pos[] = [v];
+            for (let level = v.level - 1; level > w.level; level--)
+                points.push(helperGraph.node(`${edge.v}_${edge.w}_${level}`));
+            points.push(w);
 
-                const points: Pos[] = [v];
-                for (let level = v.level - 1; level > w.level; level--)
-                    points.push(helperGraph.node(`${edge.v}_${edge.w}_${level}`));
-                points.push(w);
+            graph.edge(edge).points = points;
+        });
 
-                graph.edge(edge).points = points;
-            });
-
-            // notify caller
-            onFinished();
-
-            // rerun
-            if (badness > 0)
-                runWorker();
-        }
+        // notify caller
+        onFinished();
     }
-    runWorker();
+    worker.postMessage({
+        nodes: helperGraph.nodes(),
+        edges: helperGraph.edges(),
+        layers: layout,
+    } satisfies Query);
 
-    return () => worker.terminate();
+    return () => {
+        clearTimeout(timeout);
+        worker.terminate();
+    };
 }
