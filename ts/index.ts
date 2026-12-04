@@ -8,58 +8,80 @@
 import { DEFAULT, FactoryDesc, Resource, presets } from "./data";
 import { Factory, Model, Role } from "./model";
 
-import $ from "jquery/slim";
+function byId(id: string): HTMLElement {
+    return document.getElementById(id) as HTMLElement;
+}
 
-$(() => {
+function div(className: string, ...children: (Node | string)[]): HTMLDivElement {
+    const element = document.createElement("div");
+    element.className = className;
+    element.append(...children);
+    return element;
+}
 
-    const model = new Model(document.getElementById("canvas") as HTMLElement);
-    model.onResourceCreate = resource =>
-        $("#resources").append(
-            $("<div>").addClass(`${resource} flex`).append(
-                $("<div>", { class: "icon" }).css(
-                    "background-image", `url("images/${resource}.png")`
-                ),
-                $("<div>", { class: "separator" }),
-                createSpinnerDiv(resource, -5),
-                createSpinnerDiv(resource, -1),
-                $("<div>", { class: "number" }).text("0"),
-                createSpinnerDiv(resource, +1),
-                createSpinnerDiv(resource, +5),
-            ),
+function icon(className: string, image: string): HTMLDivElement {
+    const element = div(`icon ${className}`.trimEnd());
+    element.style.backgroundImage = `url("images/${image}.png")`;
+    return element;
+}
+
+function onClick<T extends HTMLElement>(element: T, listener: (event: MouseEvent) => void): T {
+    element.addEventListener("click", listener);
+    return element;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const model = new Model(byId("canvas"));
+
+    // the rows of the resource list, to set the amounts passed in the url
+    const rows = new Map<Resource, { row: HTMLElement, number: HTMLElement }>();
+    model.onResourceCreate = resource => {
+        const number = div("number", "0");
+        const row = div(`${resource} flex`,
+            icon("", resource),
+            div("separator"),
+            createSpinnerDiv(resource, number, -5),
+            createSpinnerDiv(resource, number, -1),
+            number,
+            createSpinnerDiv(resource, number, +1),
+            createSpinnerDiv(resource, number, +5),
         );
-    model.onResourceDelete = resource => $("#resources").find(`.${resource}`).remove();
+        byId("resources").append(row);
+        rows.set(resource, { row, number });
+    };
+    model.onResourceDelete = resource => {
+        rows.get(resource)?.row.remove();
+        rows.delete(resource);
+    };
 
-    $("#resource-select").append(
-        presets.map(group =>
-            $("<div>", { class: "group" }).append(
-                group.map(preset =>
-                    $("<div>", { class: "icon" }).css(
-                        "background-image", `url("images/${preset.outputs[0]}.png")`
-                    ).data("preset", { ...DEFAULT, ...preset } satisfies FactoryDesc)
+    const resourceSelect = byId("resource-select");
+    // set by selectResource, called when a preset in #resource-select is clicked
+    let onSelect: (preset: FactoryDesc) => void = () => { };
+    resourceSelect.append(
+        ...presets.map(group =>
+            div("group",
+                ...group.map(preset =>
+                    onClick(icon("", preset.outputs[0]), () => onSelect({ ...DEFAULT, ...preset }))
                 )
             )
         )
-    ).on("mouseleave", function () { $(this).hide() });
+    );
+    resourceSelect.addEventListener("mouseleave", () => resourceSelect.style.display = "none");
 
     // #train-select
     ([["both", "XX: X|X"], ["total", "XX"], ["trains", "X|X"]] as const).forEach(([mode, text]) =>
-        $("#mode").append($("<div>").text(text).addClass(mode === "both" ? "active" : "").on("click", function () {
-            model.setDisplay("mode", mode);
-            $("#mode>div").removeClass("active");
-            $(this).addClass("active");
-        }))
+        byId("mode").append(createOptionDiv(text, mode === "both", () => model.setDisplay("mode", mode)))
     );
     (["primary", "secondary"] as const).forEach(id =>
         ([null, 2, 3, 4, 5, 6, 7] as const).forEach(length =>
-            $(`#${id}`).append($("<div>").text(length ?? "-").addClass(length ? "" : "active").on("click", function () {
-                model.setDisplay(id, length);
-                $(`#${id}>div`).removeClass("active");
-                $(this).addClass("active");
-            }))
+            byId(id).append(createOptionDiv(String(length ?? "-"), !length, () => model.setDisplay(id, length)))
         )
     );
 
-    $("#factory-add").addClass("add").on("click", event => selectResource(event, addFactory));
+    const factoryAdd = byId("factory-add");
+    factoryAdd.classList.add("add");
+    onClick(factoryAdd, event => selectResource(event, addFactory));
 
     // factories and amounts passed in the url, e.g. by read_memory.py
     const params = new URLSearchParams(location.search);
@@ -68,107 +90,97 @@ $(() => {
     // only resources of the factories have a row to set the amount in
     const amounts = JSON.parse(params.get("amounts") || "{}") as Record<string, number>;
     Object.keys(amounts).forEach(resource => {
-        const row = $("#resources").find(`.${resource}`);
-        if (row.length) {
-            row.find(".number").text(amounts[resource]);
+        const row = rows.get(resource as Resource);
+        if (row) {
+            row.number.textContent = String(amounts[resource]);
             model.setAmount(resource as Resource, amounts[resource]);
         }
     });
 
-    function createSpinnerDiv(resource: Resource, step: number): JQuery<HTMLElement> {
-        return $("<div>", { class: "icon button spinner" }).on("click", function () {
-            const el = $(this).parent().find(".number");
-            const amount = Math.max((Number(el.text()) || 0) + step, 0);
-            el.text(amount);
-            model.setAmount(resource, amount);
-        }).text(`${step > 0 ? "+" : ""}${step}`);
+    function createOptionDiv(text: string, active: boolean, select: () => void): HTMLDivElement {
+        const option = div(active ? "active" : "", text);
+        return onClick(option, () => {
+            select();
+            option.parentElement?.querySelectorAll(":scope>div").forEach(sibling => sibling.classList.remove("active"));
+            option.classList.add("active");
+        });
     }
 
-    function createResourceDiv(factory: Factory, resource: Resource, role: Role, updateModel: boolean) {
+    function createSpinnerDiv(resource: Resource, number: HTMLElement, step: number): HTMLDivElement {
+        return onClick(div("icon button spinner", `${step > 0 ? "+" : ""}${step}`), () => {
+            const amount = Math.max((Number(number.textContent) || 0) + step, 0);
+            number.textContent = String(amount);
+            model.setAmount(resource, amount);
+        });
+    }
+
+    function createResourceDiv(factory: Factory, resource: Resource, role: Role, updateModel: boolean): HTMLDivElement {
         if (updateModel)
             model.addResource(factory, resource, role);
-        return $("<div>", { class: "icon toggle" }).css(
-            "background-image", `url("images/${resource}.png")`
-        ).on(
-            "click", function () {
-                const resources = $(this).parent();
-                $(this).remove();
-                if (role === "output" && resources.children().length === 0) {
-                    // a factory without outputs is removed completely
-                    resources.closest(".factory").remove();
-                    model.removeFactory(factory);
-                } else
-                    model.removeResource(factory, resource, role);
-            }
-        );
+        const element = icon("toggle", resource);
+        return onClick(element, () => {
+            const resources = element.parentElement as HTMLElement;
+            element.remove();
+            if (role === "output" && resources.childElementCount === 0) {
+                // a factory without outputs is removed completely
+                resources.closest(".factory")?.remove();
+                model.removeFactory(factory);
+            } else
+                model.removeResource(factory, resource, role);
+        });
+    }
+
+    function createToggleDiv(name: string, on: boolean, set: (on: boolean) => void): HTMLDivElement {
+        const element = icon(`${name} toggle${on ? "" : " off"}`, name);
+        return onClick(element, () => set(!element.classList.toggle("off")));
     }
 
     function addFactory(preset: FactoryDesc) {
         const factory = model.addFactory(preset);
-        $("<div>", {
-            class: "factory box",
-        }).appendTo($("#factories")).append(
-            $("<div>", { class: "input flex" }).append(
-                $("<div>", { class: "icon button plus" }).on("click", function (event) {
-                    selectResource(event, resource =>
-                        $(this).parents(".input").find(".resources").append(
-                            createResourceDiv(factory, resource.outputs[0], "input", true)
-                        )
-                    )
-                }),
-                $("<div>", { class: "resources flex" }).append(
-                    preset.inputs.map(resource => createResourceDiv(factory, resource, "input", false))
+        const inputs = div("resources flex",
+            ...preset.inputs.map(resource => createResourceDiv(factory, resource, "input", false))
+        );
+        const outputs = div("resources flex",
+            ...preset.outputs.map(resource => createResourceDiv(factory, resource, "output", false))
+        );
+        byId("factories").append(
+            div("factory box",
+                div("input flex",
+                    onClick(div("icon button plus"), event => selectResource(event, resource =>
+                        inputs.append(createResourceDiv(factory, resource.outputs[0], "input", true))
+                    )),
+                    inputs,
                 ),
-            ),
-            $("<div>", { class: "separator" }),
-            $("<div>", { class: "flex" }).append(
-                $("<div>", {
-                    class: `people icon toggle${preset.needsPeople ? "" : " off"}`,
-                }).css(
-                    "background-image", `url("images/people.png")`
-                ).on("click", function () {
-                    $(this).toggleClass("off");
-                    factory.setNeedsPeople(!$(this).hasClass("off"));
-                }),
-                $("<div>", {
-                    class: `electricity icon toggle${preset.needsPower ? "" : " off"}`,
-                }).css(
-                    "background-image", `url("images/electricity.png")`
-                ).on("click", function () {
-                    $(this).toggleClass("off");
-                    factory.setNeedsPower(!$(this).hasClass("off"));
-                }),
-            ),
-            $("<div>", { class: "separator" }),
-            $("<div>", { class: "output flex" }).append(
-                $("<div>", { class: "resources flex" }).append(
-                    preset.outputs.map(resource => createResourceDiv(factory, resource, "output", false))
+                div("separator"),
+                div("flex",
+                    createToggleDiv("people", preset.needsPeople, on => factory.setNeedsPeople(on)),
+                    createToggleDiv("electricity", preset.needsPower, on => factory.setNeedsPower(on)),
                 ),
-                $("<div>", { class: "icon button plus" }).on("click", function (event) {
-                    selectResource(event, resource =>
-                        $(this).parents(".output").find(".resources").append(
-                            createResourceDiv(factory, resource.outputs[0], "output", true)
-                        )
-                    )
-                }),
-            ),
+                div("separator"),
+                div("output flex",
+                    outputs,
+                    onClick(div("icon button plus"), event => selectResource(event, resource =>
+                        outputs.append(createResourceDiv(factory, resource.outputs[0], "output", true))
+                    )),
+                ),
+            )
         );
     }
 
-    function selectResource(event: JQuery.ClickEvent, callback: (resource: FactoryDesc) => void) {
-        const div = $("#resource-select");
+    function selectResource(event: MouseEvent, callback: (resource: FactoryDesc) => void) {
+        onSelect = callback;
 
-        const w = div.outerWidth(true) || 0;
-        const h = div.outerHeight(true) || 0;
+        // block, not the flex of .box, so that the groups are stacked
+        resourceSelect.style.display = "block";
+
+        const style = getComputedStyle(resourceSelect);
+        const w = resourceSelect.offsetWidth + parseFloat(style.marginLeft) + parseFloat(style.marginRight);
+        const h = resourceSelect.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
 
         const x = Math.max(0, event.clientX - w / 2);
         const y = Math.max(0, event.clientY - h / 2);
 
-        div.css("left", `${x}px`);
-        div.css("top", `${y}px`);
-
-        div.find(".icon").off("click").on("click", function () { callback($(this).data("preset") as FactoryDesc); });
-
-        div.show();
+        resourceSelect.style.left = `${x}px`;
+        resourceSelect.style.top = `${y}px`;
     }
 });

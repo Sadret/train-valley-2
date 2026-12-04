@@ -33,7 +33,7 @@ index.html?factories=[{"inputs":["coal","iron_ore"],"outputs":["steel_slabs"],"n
 
 The visualiser is licensed under the GNU General Public License v3.0, see [licence.txt](licence.txt).
 
-It bundles jQuery, dagre and graphlib, all under the MIT licence. Their licence texts are in [script.js.LICENCE.txt](script.js.LICENCE.txt) and [solver.js.LICENCE.txt](solver.js.LICENCE.txt), which the build generates.
+It bundles dagre and graphlib, both under the MIT licence. Their licence texts are in [script.js.LICENCE.txt](script.js.LICENCE.txt) and [solver.js.LICENCE.txt](solver.js.LICENCE.txt), which the build generates.
 
 ## Development
 
@@ -48,7 +48,7 @@ The build type-checks the code with TypeScript 7, then bundles `ts/index.ts` int
 
 To try it locally, serve the folder over HTTP, for example with `python -m http.server`, and open http://localhost:8000. Browsers may block the solver's Web Worker on `file://` pages.
 
-- `ts/index.ts` builds the page with jQuery, `ts/model.ts` holds the graph and computes the amounts, and `ts/data.ts` lists the factories that can be added. The icons in `images/` are named after the resources.
+- `ts/index.ts` builds the page, `ts/model.ts` holds the graph and computes the amounts, and `ts/data.ts` lists the factories that can be added. The icons in `images/` are named after the resources.
 - `ts/layout.ts` arranges the graph in layers, and `ts/solver.ts` searches for an order within each layer with few crossing edges. The solver runs in a Web Worker, which is why it is a separate bundle.
 - The JavaScript target (ES2022) is set in both `tsconfig.json` and `rollup.config.js`; keep them in sync.
 - The build fails if a bundled package has a licence other than MIT, ISC, 0BSD, BSD-2-Clause, BSD-3-Clause or Apache-2.0.
